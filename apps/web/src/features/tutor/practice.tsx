@@ -27,6 +27,7 @@ export function Practice({ items }: { items: PracticeItem[] }) {
       {choices[i] && <div role="status" className="rounded-xl bg-sunken p-4 text-sm">
         <p className="mb-1 font-semibold">{choices[i] === item.answer ? 'Doğru!' : 'Doğru seçenek ' + item.answer}</p>
         <RichText text={item.explanation} />
+        {item.sources?.map(s=><a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs font-medium text-link hover:underline">{s.title} ↗</a>)}
       </div>}
     </section>)}
     {answered === items.length && <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">

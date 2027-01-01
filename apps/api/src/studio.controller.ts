@@ -20,6 +20,7 @@ import { StorageService, uploadTmp } from './storage.service.js';
 import { generateText, normalize, optionKey } from './text-questions.js';
 import { checkLinear } from './check-linear.js';
 import { spawn } from 'node:child_process';
+import { citation, needsSource, verifiedQuestions } from './verified-questions.js';
 import { summary, research } from './exam-research.js';
 
 const selection = z
@@ -268,6 +269,10 @@ export class StudioController {
     });
     const ref = info.program?.excerpt;
     const kind = chooseFigure(d.visual, d.topic, d.subject);
+    if (needsSource(d.subject, d.topic + ' ' + d.notes, kind, d.style)) {
+      const questions = await verifiedQuestions(this.ai, config, stop.signal, user.id, { ...d, kind, choices: 5 });
+      return { items: questions.map((q) => ({ ...item.parse(q), sources: q.sources })) };
+    }
     const basic =
       !kind &&
       d.subject === 'Matematik' &&
@@ -317,6 +322,7 @@ export class StudioController {
       const checked = d.subject === 'Matematik' ? checkLinear(q) : null;
       if (checked && !checked.valid) throw new BadRequestException(i + 1 + '. sorudaki doğru seçenek denklemi sağlamıyor.');
     }
+    const citations = await Promise.all(d.items.map((q) => citation(q)));
     const temp = path.join(uploadTmp, randomUUID() + '.pdf');
     try {
       const pages = await render(d, temp);
@@ -344,7 +350,7 @@ export class StudioController {
                 subject: d.subject,
                 topic: d.topic,
                 answer: q.answer,
-                explanation: q.explanation,
+                explanation: [q.explanation, citations[i]].filter(Boolean).join('\n\n'),
                 page: pages[i],
               })),
             },

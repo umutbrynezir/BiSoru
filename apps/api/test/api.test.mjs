@@ -705,3 +705,57 @@ test('Metne dayalı soru, okuma parçası olmadan kabul edilmez',async()=>{
   assert.equal(item.question,passage+'\n\n'+q.question);
 });
 
+
+test('Ardışık fiyat değişimlerinde indirim artırılmış fiyat üzerinden hesaplanır',async()=>{
+ const {generateText}=await import('../dist/text-questions.js');
+ const opts={subject:'Matematik',topic:'Yüzde problemleri',notes:'Zam ardından indirim, son fiyatı bul.',count:1,basic:false,previous:[],instructions:''};
+ const ai={generate:async()=>JSON.stringify({items:[{factor:4,offset:5,root:2}]})};
+ const [q]=await generateText(ai,{},new AbortController().signal,'u',opts);
+ assert.equal(q.choices['ABCDE'.indexOf(q.answer)],'720');
+ assert.match(q.explanation,/960 × 75/);
+ assert.equal(new Set(q.choices).size,5);
+});
+
+test('Sabit ivme ve derişim sorularında sonuçlar verilerle uyuşur',async()=>{
+ const {generateText}=await import('../dist/text-questions.js');
+ const ai={generate:async()=>JSON.stringify({items:[{factor:1,offset:3,root:3}]})};
+ for(const [subject,topic,result] of [['Fizik','Sabit ivmeli hareket ve alınan yol','28'],['Kimya','Çözelti karışımı ve derişim','4']]){
+ const [q]=await generateText(ai,{},new AbortController().signal,'u',{subject,topic,count:1,basic:false,previous:[],instructions:''});
+ assert.equal(q.choices['ABCDE'.indexOf(q.answer)],result);
+ assert.equal(new Set(q.choices).size,5);
+ }
+});
+
+test('Kaynağın birebir desteklemediği bir cevap kabul edilmez, düzenleme atfı geçersiz kılar',async()=>{
+ const {fromQuote,remember,citation,snippets,needsSource}=await import('../dist/verified-questions.js');
+ const text='Sivas Kongresi Eylül ayında gerçekleştirilmiş bir kongredir.';
+ const page={title:'Örnek kaynak',url:'https://islamansiklopedisi.org.tr/sivas-kongresi',checked:new Date().toISOString(),text};
+ const wrong=['Ocak','Mart','Nisan','Haziran'];
+ const [row]=snippets([page],'Sivas Kongresi');
+ assert.ok(row);
+ assert.equal(snippets([page],'Bilgisayar').length,0);
+ assert.equal(fromQuote(row,'Ekim',wrong,5),undefined);
+ assert.equal(fromQuote(row,'Eyl',wrong,5),undefined);
+ assert.equal(fromQuote(row,'Eylül',['Eylül','Ocak','Mart','Şubat'],5),undefined);
+ assert.equal(needsSource('Tarih','Osmanlı','timeline'),true);
+ const q=await remember(fromQuote(row,'Eylül',wrong,5));
+ assert.equal(q.choices['ABCDE'.indexOf(q.answer)],'Eylül');
+ assert.ok((await citation(q)).includes(page.url));
+ assert.equal(await citation({...q,question:q.question+'?'}),'');
+ assert.equal(await citation({...q,answer:q.answer==='B'?'A':'B'}),'');
+});
+
+test('Kaynaklar yalnız sabit alanlardan getirilir ve geçerli önbellek yeniden kullanılır',async t=>{
+ const {sources}=await import('../dist/knowledge-sources.js');
+ const requests=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(opts.redirect,'error');
+  assert.match(url,/^https:\/\/ogmmateryal\.eba\.gov\.tr\//);
+  requests.push(url);
+  return new Response('var textForPages = '+JSON.stringify(Array(9).fill('Deneme metni'))+';');
+ });
+ const first=await sources('Kimya','https://example.invalid');
+ assert.equal(first.length,36);
+ assert.equal((await sources('Kimya','Atom')).length,36);
+ assert.equal(requests.length,4);
+});

@@ -19,7 +19,20 @@ async function get(name, digest, url = hf + name) {
     try {
       execFileSync(
         'curl.exe',
-        ['--proto', '=https', '--proto-redir', '=https', '-fLsS', '--retry', '3', '-C', '-', '-o', dest + '.part', url],
+        [
+          '--proto',
+          '=https',
+          '--proto-redir',
+          '=https',
+          '-fLsS',
+          '--retry',
+          '3',
+          '-C',
+          '-',
+          '-o',
+          dest + '.part',
+          url,
+        ],
         { stdio: 'inherit' },
       );
       break;

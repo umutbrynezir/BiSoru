@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException, type OnModuleDestroy } from '@nestjs/common';
 import { SharedService } from './shared.service.js';
 import { AI_TASKS, type AiTask } from '@bisoru/core';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -40,6 +40,27 @@ const profiles: Record<LocalName, { model: string; vision: string; args: string[
   },
 };
 
+// Windows can spill Vulkan allocations into shared RAM when other apps occupy VRAM.
+function gpuBudget(name: LocalName): string[] {
+  if (name !== 'Qwen3.5-9B') return [];
+  try {
+    const free = Number(
+      execFileSync('nvidia-smi.exe', ['-i', '0', '--query-gpu=memory.free', '--format=csv,noheader,nounits'], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 2500,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim(),
+    );
+    if (Number.isFinite(free) && free > 0) {
+      const layers = free >= 7000 ? 33 : Math.min(20, Math.max(0, Math.floor((free - 1500) / 205)));
+      return ['--gpu-layers', String(layers), '--threads', '8'];
+    }
+  } catch {
+    /* Non-NVIDIA devices rely on llama.cpp's auto fit. */
+  }
+  return [];
+}
 async function localPort() {
   const server = createServer();
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
@@ -125,6 +146,7 @@ export class LocalModel implements OnModuleDestroy {
         '--mmproj',
         path.join(dir, vision),
         ...args,
+        ...gpuBudget(name),
         '--offline',
         '--no-webui',
         '--log-disable',

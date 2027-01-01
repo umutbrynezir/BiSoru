@@ -21,7 +21,15 @@ import { api, demoMode, mutate, useApi, useMe } from '@/lib/api';
 import { Button, Check, cx, Field, IconButton, LinkButton, Select, Skeleton, toast } from '@/ui';
 import { Private } from './shell';
 
-type Question = { figure?: Figure; question: string; choices: string[]; answer: string; explanation: string };
+type Question = {
+  sources?: { url: string; title: string; checked: string }[];
+  edited?: boolean;
+  figure?: Figure;
+  question: string;
+  choices: string[];
+  answer: string;
+  explanation: string;
+};
 type Evidence = {
   program: null | { page: number; url: string; matches: number; excerpt: string; pages: number };
   years: number[];
@@ -134,7 +142,10 @@ function Builder() {
       s !== 'Karma' &&
       (f.exam === 'YDT' ? s === 'Yabancı Dil' : s !== 'Yabancı Dil' && s !== (f.exam === 'TYT' ? 'Edebiyat' : 'Türkçe')),
   );
-  const patch = (i: number, q: Partial<Question>) => update((old) => old.map((item, j) => (j === i ? { ...item, ...q } : item)));
+  const patch = (i: number, q: Partial<Question>) =>
+    update((old) =>
+      old.map((item, j) => (j === i ? { ...item, ...q, edited: !!item.sources || item.edited, sources: undefined } : item)),
+    );
   function reorder(i: number, j: number) {
     const copy = items.slice();
     [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -422,7 +433,7 @@ function Builder() {
               {status.data?.cloud
                 ? 'Konu, ek tercihlerin, müfredat kesiti ve önceki soru başlangıçları OpenAI’a gönderilir. Geçersiz yanıtlar için ek istek yapılabilir.'
                 : 'Sorular BiSoru sunucusunda sırayla üretilir.'}{' '}
-              Üretim sırasında bu sayfayı açık tut.
+              Bilgi sorularında MEB ve TDV kaynakları taranır. Üretim sırasında bu sayfayı açık tut.
             </p>
             {status.data?.installed === false && (
               <p className="mb-3 text-sm text-bad-ink">Model hazır değil. Soruları elle ekleyebilirsin.</p>
@@ -535,6 +546,31 @@ function Builder() {
                 placeholder="Soru metni"
                 onChange={(e) => patch(i, { question: e.target.value })}
               />
+              {q.sources?.length ? (
+                <aside className="mt-3 grid gap-1.5 rounded-xl border border-line bg-sunken p-3 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-ok">
+                    <CheckCircle size={16} weight="fill" />
+                    Kaynakla karşılaştırıldı
+                  </div>
+                  {q.sources.map(
+                    (s) =>
+                      /^https:\/\/(ogmmateryal\.eba\.gov\.tr|islamansiklopedisi\.org\.tr)\//.test(s.url) && (
+                        <a
+                          className="flex flex-wrap items-center gap-1 text-link hover:underline"
+                          key={s.url}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {s.title} <ArrowUpRight />{' '}
+                          <span className="text-muted">· {new Date(s.checked).toLocaleDateString('tr-TR')}</span>
+                        </a>
+                      ),
+                  )}
+                </aside>
+              ) : q.edited ? (
+                <p className="mt-2 text-xs text-muted">Soru düzenlendi. Önceki kaynak kontrolü geçerli değil.</p>
+              ) : null}
               <FigureEditor figure={q.figure} set={(figure) => patch(i, { figure })} />
               <div className="my-3 grid gap-2 md:grid-cols-2">
                 {q.choices.map((c, j) => (

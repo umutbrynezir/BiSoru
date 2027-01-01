@@ -5,7 +5,7 @@ export const AI_TASKS = {
   draft: 'Yazı asistanı', chat: 'Takip sorusu',
 } as const;
 export type AiTask = keyof typeof AI_TASKS;
-export interface PracticeItem { figure?:import('./figures.js').Figure; question: string; choices: string[]; answer: string; explanation: string }
+export interface PracticeItem { sources?: {url:string;title:string;checked:string}[]; figure?:import('./figures.js').Figure; question: string; choices: string[]; answer: string; explanation: string }
 export interface TutorReply { text: string; exercises?: PracticeItem[]; cards?: { front: string; back: string }[] }
 export interface TutorTurn { role: 'user' | 'assistant'; text: string }
 

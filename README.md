@@ -59,6 +59,7 @@ Asistan `/asistan` adresinde, giriş yapan öğrenciler için çalışır. Yanl�
 
 Yerel yapay zekâ kurulumu için Windows x64, Vulkan destekli ekran kartı ve yaklaşık 3,5 GB disk alanı gerekir. Proje dizininde bir kez `npm run ai:setup` çalıştır. Kurulum betiği [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13869) ve [Qwen3.5-4B GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) dosyalarını `.ai` altına indirir, SHA-256 değerlerini doğrular. Model dosyaları Git'e eklenmez. Mevcut kurulumda API anahtarı gerekmez.
 
+- `npm run ai:setup -- --9b` komutu [Qwen3.5-9B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/3885219b6810b007914f3a7950a8d1b469d598a5) ve kendi görsel kodlayıcısını kurar. Yaklaşık 6,6 GB ek alan kullanır. Mevcut 4B dosyaları korunur. [Modeli düzenle](http://localhost:3000/yonetim/api#model) ekranında sağlayıcı olarak Yerel model seçip kurulu modeller arasında geçiş yapabilirsin. Seçim site genelinde geçerlidir. 9B çalışırken görsel kodlayıcı sistem belleğini kullanır.
 - Yerel model BiSoru sunucusunda ilk istekte açılır ve 3 dakika boş kaldığında kapanır. Aynı anda tek yanıt üretir. Kullanıcı başına saatte 40 istek sınırı vardır.
 - İsteklerde metin, varsa seçilen görsel ve son iki konuşma turu kullanılır. Asistan konuşmaları veritabanına yazılmaz. Kırpma yapılamazsa önizlemede sayfanın tamamı gösterilir. Gerekirse önce sayfayı değiştir veya görseli kaldır.
 - Deneme sonuçları ve yanlış kayıtlarında çözüm ve hata analizi için cevap anahtarı kullanılabilir. İpucu moduna anahtar eklenmez. AI testleri deneme netini, istatistikleri veya tekrar gününü değiştirmez.
@@ -99,3 +100,9 @@ Yerel yapay zekâ kurulumu için Windows x64, Vulkan destekli ekran kartı ve ya
 Sınav tarihleri ve resmî bağlantılar `packages/core/src/catalog.ts` içindedir.
 
 Yol haritası ve canlıya çıkış listesi: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md)
+
+### Bilgi sorularının kaynak belleği
+
+BiSoru bilgi sorularında MEB OGM ders materyallerinin sayfa dizinlerini ve TDV İslâm Ansiklopedisi'nin seçili maddelerini kullanır. Sunucu yalnızca tanımlı adreslerden okur. Öğrencinin serbest metni kaynak sitelerine gönderilmez. Kaynaklar 24 saat süreyle sunucuda saklanır ve süre dolduktan sonraki ilk ihtiyaçta güncellenir. Eşleşme bulunamadığında doğrulanmış soru üretilmez.
+
+Tarih ve kavram şablonlarındaki önceden belirlenmiş ipuçları kaynakta aranır. Diğer bilgi sorularında model bir metin ve eksik ifade seçer. Cevap yerine koyulduğunda kaynak cümleyi aynen vermelidir. Eşleşme, kaynakta yazılanı gösterir. Çeldiricilerin pedagojik kalitesini veya kaynağın hatasızlığını garanti etmez. Düzenlenen sorunun eski atfı geçersiz olur. Kaynak bağlantıları çözümle saklanır. Kaynak dizinleri STORAGE_DIR altında source-library-v1 ve source-links-v1 klasörlerindedir.

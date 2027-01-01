@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException
 import { randomInt } from 'node:crypto';
 import type { Response } from 'express';
 import { z } from 'zod';
+import {needsSource,tutorSubject,verifiedQuestions} from './verified-questions.js';
 import { generateFigures,modeSchema } from './visual-questions.js';
 import { chooseFigure, AI_TASKS, type AiTask, type TutorReply } from '@bisoru/core';
 import type { User } from './generated/prisma/client.js';
@@ -134,6 +135,11 @@ export class TutorController {
     const cancel = new AbortController();
     res.once('close', () => { if (!res.writableEnded) cancel.abort(); });
     res.setHeader('Cache-Control', 'no-store');
+    const subject=practice?tutorSubject(topic+' '+reference,kind):undefined;
+    if(subject&&needsSource(subject,topic,kind)){
+      const exercises=await verifiedQuestions(this.model,config,cancel.signal,user.id,{subject,topic,kind,previous:[],count:d.task==='quiz'?3:1,choices:4,difficulty:d.level});
+      return {text:'Sorular kaynak metinlerle karşılaştırıldı. Yanıtından sonra ilgili kaynağı açabilirsin.',exercises};
+    }
     if (kind&&(d.task==='quiz'||d.task==='similar')) {
       const exercises=await generateFigures(this.model,config,cancel.signal,user.id,d.task,{kind,topic,count:d.task==='quiz'?3:1,choices:4,prompt:'Seviye '+d.level+'. Türkçe yaz. '+text,image:d.image});
       return {text:'Görseli incele ve cevabını seç. Ardından çözümü görebilirsin.',exercises};
