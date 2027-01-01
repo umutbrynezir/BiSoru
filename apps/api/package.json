@@ -1,0 +1,47 @@
+{
+  "name": "@bisoru/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "build": "prisma generate && tsc -p .",
+    "start": "node dist/main.js",
+    "db": "node scripts/db.mjs",
+    "seed": "node scripts/seed.mjs",
+    "research": "node scripts/research.mjs",
+    "admin": "node scripts/admin.mjs",
+    "test": "node --test --test-concurrency=1"
+  },
+  "dependencies": {
+    "@bisoru/core": "*",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-express": "^12.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "helmet": "^8.0.0",
+    "multer": "^2.0.0",
+    "nodemailer": "^7.0.0",
+    "pdfjs-dist": "6.5.438",
+    "pdfkit": "^0.17.2",
+    "pg": "^8.13.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-socket": "0.3.5",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.11.0",
+    "prisma": "7.10.1",
+    "typescript": "5.9.3"
+  }
+}

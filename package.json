@@ -1,0 +1,18 @@
+{
+  "name": "bisoru",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "ai:setup": "node scripts/ai-setup.mjs",
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/dev.mjs --prod",
+    "admin": "node scripts/admin.mjs",
+    "build": "npm run build -w @bisoru/core && npm run build -w @bisoru/api && npm run build -w @bisoru/web",
+    "test": "npm run build -w @bisoru/core && npm run build -w @bisoru/api && npm test -w @bisoru/core && npm test -w @bisoru/api",
+    "typecheck": "npm run typecheck -w @bisoru/web"
+  },
+  "engines": { "node": ">=22" }
+}

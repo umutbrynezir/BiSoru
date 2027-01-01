@@ -1,0 +1,107 @@
+.forum { container-type: inline-size; }
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 2rem clamp(2rem, 4cqw, 3.25rem);
+  color: white;
+  border-radius: 1.75rem;
+  background: linear-gradient(90deg, rgb(4 9 34 / .82) 8%, rgb(4 9 34 / .45) 45%, transparent 80%), url('/gorsel/saten.webp') 72% 40% / cover, var(--hero);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 16px 32px -24px #153799b0;
+}
+.hero::before, .hero::after { content: ''; position: absolute; pointer-events: none; z-index: -1; }
+.hero::before {
+  inset: 0;
+  background: radial-gradient(circle, #fff3 1px, transparent 1.3px) 0 0 / 16px 16px;
+  mask-image: linear-gradient(115deg, transparent 20%, black 56%, transparent 70%, #0008);
+}
+.hero::after {
+  inset: 0 0 0 auto;
+  width: 53%;
+  background: url('/forum.svg') center / contain no-repeat;
+}
+.columns {
+  margin-top: 1.65rem;
+  scroll-margin-top: 5.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 27%, 20rem);
+  gap: clamp(1.25rem, 2.3cqw, 2rem);
+  align-items: start;
+}
+.panel {
+  border: 1px solid var(--hair);
+  background-color: var(--surface);
+  border-radius: 1.35rem;
+  box-shadow: 0 2px 4px -2px #0d28500a, 0 9px 24px -14px #0d28501a;
+}
+label.panel, button.panel { border-radius: 1rem; }
+.topic { transition: border-color .2s, box-shadow .2s; }
+.topic:hover, .topic:focus-within {
+  border-color: color-mix(in srgb, var(--link) 36%, transparent);
+  box-shadow: 0 10px 28px -16px #205ad033;
+}
+.categories { padding: .9rem .8rem; display: grid; gap: 2px; }
+.categories button {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.85rem;
+  border-radius: .85rem;
+  padding: 0 .75rem 0 .5rem;
+  font-size: .88rem;
+  font-weight: 550;
+  text-align: left;
+  transition: background-color .18s;
+}
+.categories button:hover { background: var(--sunken); }
+.categories button[aria-pressed=true] { background: var(--tint); color: var(--link); font-weight: 650; }
+.categories button[aria-pressed=false] > :last-child { color: var(--muted); }
+.tabs {
+  display: flex;
+  gap: clamp(.9rem, 2.6cqw, 2.3rem);
+  margin: .65rem 0 1rem;
+  border-bottom: 1px solid var(--hair);
+}
+.tabs button {
+  position: relative;
+  display: inline-flex;
+  gap: .46rem;
+  align-items: center;
+  min-height: 3.1rem;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color .15s;
+}
+.tabs button:hover, .tabs button[aria-pressed=true] { color: var(--link); }
+.tabs button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 3px;
+  background: currentColor;
+}
+@container (width < 51rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); margin-top: 1.25rem; }
+  .categories { display: none; }
+}
+@container (width < 40rem) {
+  .hero { padding: 1.45rem 1.25rem 1.25rem; border-radius: 1.4rem; }
+  .hero::after { width: 65%; right: -10%; bottom: 31%; }
+  .hero p { max-width: 56%; }
+}
+@container (width < 31rem) {
+  .tabs { justify-content: space-between; gap: .2rem; margin: .35rem 0 .8rem; }
+  .tabs button { font-size: .83rem; }
+  .tabs svg { display: none; }
+}
+@container (width < 21rem) {
+  .hero { padding-inline: .85rem; }
+  .hero a { padding-inline: .75rem; }
+  .hero button { padding: 0; font-size: .8rem; }
+  .tabs button { font-size: .76rem; }
+  label.panel { padding-inline: .65rem; gap: .5rem; }
+  button.panel { padding-inline: .65rem; gap: .35rem; }
+}
+.columns.detail { margin-top: 0; }

@@ -1,0 +1,38 @@
+{
+  "name": "@bisoru/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/copy-pdfjs.mjs",
+    "dev": "npm run assets && next dev -p 3000",
+    "build": "npm run assets && next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bisoru/core": "*",
+    "@fontsource-variable/gabarito": "^6.0.1",
+    "@fontsource-variable/instrument-sans": "^5.0.0",
+    "@fontsource-variable/mona-sans": "^6.0.2",
+    "@phosphor-icons/react": "^2.1.7",
+    "katex": "^0.19.6",
+    "konva": "^10.14.0",
+    "motion": "^12.0.0",
+    "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-konva": "^19.3.2",
+    "swr": "^2.3.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3"
+  }
+}

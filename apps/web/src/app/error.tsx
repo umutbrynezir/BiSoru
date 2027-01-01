@@ -1,0 +1,2 @@
+'use client';
+export default function ErrorPage({ reset }: { reset: () => void }) { return <main className="mx-auto grid max-w-lg justify-items-start gap-3 px-4 py-24"><h1>Bir şey ters gitti</h1><p className="text-muted">Kaydedilmiş çalışmaların güvende.</p><button type="button" onClick={reset} className="min-h-11 rounded-full bg-primary px-5 font-semibold text-white">Yeniden dene</button></main>; }

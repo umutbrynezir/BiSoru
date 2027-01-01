@@ -1,0 +1,8 @@
+CREATE TABLE "BadgeAward" (
+  "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "badgeId" TEXT NOT NULL,
+  "xp" INTEGER NOT NULL CHECK ("xp" > 0),
+  "earnedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "announced" BOOLEAN NOT NULL DEFAULT false,
+  PRIMARY KEY ("userId", "badgeId")
+);

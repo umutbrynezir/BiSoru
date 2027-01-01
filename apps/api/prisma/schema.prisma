@@ -1,0 +1,420 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  username         String    @unique
+  name             String
+  passwordHash     String
+  role             String    @default("STUDENT")
+  emailVerifiedAt  DateTime?
+  examType         String    @default("TYT")
+  targetUniversity String?
+  targetDepartment String?
+  targetRank       Int?
+  dailyGoal        Int       @default(40)
+  /// Genç kullanıcılar için profil varsayılan olarak gizlidir.
+  isPrivate        Boolean   @default(true)
+  avatarKey        String?
+  reputation       Int       @default(0)
+  league           Int       @default(0)
+  bannedAt         DateTime?
+  createdAt        DateTime  @default(now())
+
+  sessions      Session[]
+  emailTokens   EmailToken[]
+  resources     Resource[]
+  workspaces    Workspace[]
+  annotations   Annotation[]
+  attempts      Attempt[]
+  mistakes      Mistake[]
+  studyDays     StudyDay[]
+  threads       Thread[]
+  comments      Comment[]
+  votes         Vote[]
+  follows       Follow[]
+  notifications Notification[]
+  reports       Report[]
+  dailyAnswers  DailyAnswer[]
+  badgeAwards   BadgeAward[]
+  activityXp    ActivityXp[]
+  leagueResults LeagueResult[]
+}
+
+model LeagueClock {
+  id   Int    @id
+  week String
+}
+
+model LeagueResult {
+  userId   String
+  week     String
+  xp       Int
+  rank     Int
+  total    Int
+  tier     Int
+  nextTier Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, week])
+}
+
+model ActivityXp {
+  userId    String
+  key       String
+  date      String
+  kind      String
+  xp        Int
+  announced Boolean @default(false)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@index([userId, date])
+}
+
+model BadgeAward {
+  userId    String
+  badgeId   String
+  xp        Int
+  earnedAt  DateTime @default(now())
+  announced Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailToken {
+  tokenHash String   @id
+  userId    String
+  kind      String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Resource {
+  id            String   @id @default(cuid())
+  ownerId       String?
+  title         String
+  description   String   @default("")
+  kind          String
+  exam          String
+  subject       String
+  topic         String?
+  difficulty    String   @default("ORTA")
+  publisher     String?
+  year          Int?
+  visibility    String   @default("PRIVATE")
+  license       String?
+  questionCount Int      @default(0)
+  choiceCount   Int      @default(5)
+  fileKey       String
+  fileSize      Int
+  pageCount     Int
+  createdAt     DateTime @default(now())
+
+  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions   Question[]
+  workspaces  Workspace[]
+  annotations Annotation[]
+  attempts    Attempt[]
+  mistakes    Mistake[]
+  threads     Thread[]
+
+  @@index([visibility, exam, subject])
+  @@index([ownerId])
+}
+
+model Question {
+  explanation String?
+  resourceId String
+  number     Int
+  answer     String?
+  subject    String
+  topic      String?
+  page       Int?
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, number])
+}
+
+model Workspace {
+  saved      Boolean @default(false)
+  @@index([userId, saved])
+  userId     String
+  resourceId String
+  lastPage   Int      @default(1)
+  bookmarks  Int[]    @default([])
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resourceId])
+}
+
+model Annotation {
+  userId     String
+  resourceId String
+  page       Int
+  shapes     Json
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resourceId, page])
+}
+
+model Attempt {
+  id         String    @id @default(cuid())
+  userId     String
+  resourceId String
+  status     String    @default("ACTIVE")
+  limitSec   Int?
+  elapsedSec Int       @default(0)
+  startedAt  DateTime  @default(now())
+  savedAt    DateTime  @default(now())
+  finishedAt DateTime?
+  correct    Int       @default(0)
+  wrong      Int       @default(0)
+  blank      Int       @default(0)
+  net        Float     @default(0)
+  scored     Boolean   @default(false)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  answers    AttemptAnswer[]
+
+  @@index([userId, status])
+  @@index([userId, resourceId])
+}
+
+model AttemptAnswer {
+  attemptId  String
+  number     Int
+  choice     String?
+  flagged    Boolean   @default(false)
+  seconds    Int       @default(0)
+  page       Int?
+  answeredAt DateTime?
+  attempt    Attempt   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([attemptId, number])
+}
+
+model Mistake {
+  id         String    @id @default(cuid())
+  userId     String
+  resourceId String
+  number     Int
+  page       Int?
+  subject    String
+  topic      String?
+  lastChoice String?
+  note       String    @default("")
+  wrongCount Int       @default(1)
+  box        Int       @default(0)
+  dueAt      DateTime
+  learnedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId, number])
+  @@index([userId, dueAt])
+}
+
+model StudyDay {
+  userId   String
+  date     String
+  seconds  Int    @default(0)
+  answered Int    @default(0)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+}
+
+model DailyQuestion {
+  id          Int           @id @default(autoincrement())
+  subject     String
+  topic       String
+  body        String        @unique
+  options     String[]
+  answer      String
+  explanation String
+  answers     DailyAnswer[]
+}
+
+model DailyAnswer {
+  userId     String
+  date       String
+  questionId Int
+  choice     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   DailyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+}
+
+model Thread {
+  id                String    @id @default(cuid())
+  authorId          String?
+  category          String
+  title             String
+  body              String
+  imageKey          String?
+  resourceId        String?
+  page              Int?
+  questionNumber    Int?
+  acceptedCommentId String?
+  score             Int       @default(0)
+  removedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  lastActivityAt    DateTime  @default(now())
+  author            User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  resource          Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  comments          Comment[]
+  follows           Follow[]
+
+  @@index([category, lastActivityAt])
+  @@index([resourceId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  threadId  String
+  parentId  String?
+  authorId  String?
+  body      String
+  score     Int       @default(0)
+  removedAt DateTime?
+  createdAt DateTime  @default(now())
+  thread    Thread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([threadId])
+}
+
+model Vote {
+  userId     String
+  targetType String
+  targetId   String
+  value      Int
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, targetType, targetId])
+}
+
+model Follow {
+  userId   String
+  threadId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@id([userId, threadId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  text      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Report {
+  id         String    @id @default(cuid())
+  reporterId String?
+  targetType String
+  targetId   String
+  threadId   String
+  reason     String
+  status     String    @default("OPEN")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  reporter   User?     @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model Takedown {
+  id         String    @id @default(cuid())
+  name       String
+  email      String
+  url        String
+  statement  String
+  status     String    @default("OPEN")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  text      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AiCredential {
+  id        String   @id
+  name      String   @unique
+  secret    String
+  digest    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model AiSettings {
+  id        String @id @default("tutor")
+  keyId     String?
+  model     String @default("Qwen3.5-4B")
+  maxTokens Int    @default(2450)
+  timeout   Int    @default(120)
+}
+
+model AiCall {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  day       String
+  task      String
+  model     String
+  keyId     String?
+  success   Boolean
+  elapsed   Int
+  input     Int?
+  output    Int?
+  reason    String?
+
+  @@index([day])
+  @@index([keyId, createdAt])
+}

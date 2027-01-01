@@ -1,0 +1,2 @@
+# Prisma migration kilidi
+provider = "postgresql"
