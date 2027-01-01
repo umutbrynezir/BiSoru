@@ -5,11 +5,11 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { AI_TASKS, dayKey, type AiTask } from '@bisoru/core';
 import { env } from './env.js';
-import { LocalModel, localNames } from './local-model.service.js';
+import { LocalModel } from './local-model.service.js';
 import { PrismaService } from './prisma.service.js';
 import type { AiSettings } from './generated/prisma/client.js';
 
-export const LOCAL = localNames[0];
+export const LOCAL = 'Qwen3.5-9B';
 export const modelPattern = /^gpt-[a-z0-9][a-z0-9.-]{0,70}$/;
 type Usage = { prompt_tokens?: number; completion_tokens?: number };
 type Reply = { usage?: Usage; choices?: { message?: { content?: string }; finish_reason?: string }[] };

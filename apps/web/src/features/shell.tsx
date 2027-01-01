@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import {ColabTransfer} from './colab-transfer';import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
@@ -10,12 +10,13 @@ import { ago } from '@/lib/format';
 import { Avatar, cx, IconButton, LinkButton, LoadError, Logo, Skeleton, toastError, Toasts } from '@/ui';
 
 import { PageTransition } from '@/ui/transition';
-import { CommandButton, CommandMenu, flipTheme } from './command';
+import { CommandButton, CommandMenu, flipTheme, paintBar } from './command';
 import { isOn, NAV, Sidebar } from './sidebar';
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { me, loading, error } = useMe();
+  useEffect(paintBar, [path]);
   if (demoMode && !me) return (
     <main className="mx-auto max-w-4xl p-6">
       {error ? <LoadError error={error} retry={() => mutate('/auth/me')} /> : <Skeleton kind="page" />}
@@ -35,11 +36,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main id="icerik" className="mx-auto min-h-[70dvh] max-w-7xl px-4 pt-3 pb-32 sm:px-6 lg:pt-6 lg:pb-24"><PageTransition id={path}>{children}</PageTransition></main>
-      <footer className="max-lg:pb-24"><div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 sm:px-6 text-sm text-muted"><span className="font-semibold text-ink">Her şey BiSoru ile başlar.</span><Link href="/gizlilik" className="hover:text-link">Gizlilik ve KVKK</Link><Link href="/telif" className="hover:text-link">Telif ve kaldırma başvurusu</Link></div></footer>
+      <main id="icerik" tabIndex={-1} className="outline-none mx-auto min-h-[70dvh] max-w-7xl px-4 pt-3 pb-32 sm:px-6 lg:pt-6 lg:pb-24"><PageTransition id={path}>{children}</PageTransition></main>
+      <footer className="max-lg:pb-24"><div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-8 sm:px-6 text-sm text-muted"><span className="font-semibold text-ink">Her şey BiSoru ile başlar.</span><Link href="/gizlilik" className="py-1.5 hover:text-link">Gizlilik ve KVKK</Link><Link href="/telif" className="py-1.5 hover:text-link">Telif ve kaldırma başvurusu</Link></div></footer>
       </div></div>
-      <nav aria-label="Alt menü" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-6 rounded-[1.6rem] bg-surface p-1.5 shadow-lift ring-1 ring-line md:inset-x-auto md:left-1/2 md:w-[30rem] md:-translate-x-1/2 lg:hidden">{NAV.map(([href, label, I]) => <Link key={href} href={href} aria-current={isOn(path, href) ? 'page' : undefined} className={cx('flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[0.68rem] font-semibold', isOn(path, href) ? 'bg-tint text-link' : 'text-muted')}><I size={22} weight={isOn(path, href) ? 'fill' : 'regular'} />{href === '/asistan' ? 'AI' : <span className="max-[440px]:text-[0.59rem]">{href === '/istatistikler' ? <><span className="min-[440px]:hidden">Analiz</span><span className="max-[439px]:hidden">{label}</span></> : label}</span>}</Link>)}</nav>
-      <Toasts />
+      <nav aria-label="Alt menü" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-6 rounded-[1.6rem] bg-surface p-1.5 shadow-lift ring-1 ring-line md:inset-x-auto md:left-1/2 md:w-[30rem] md:-translate-x-1/2 lg:hidden">{NAV.map(([href, label, I]) => <Link key={href} href={href} aria-current={isOn(path, href) ? 'page' : undefined} className={cx('flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[0.66rem] font-semibold tracking-[-0.025em] min-[440px]:text-[0.7rem] min-[440px]:tracking-normal', isOn(path, href) ? 'bg-tint text-link' : 'text-muted')}><I size={22} weight={isOn(path, href) ? 'fill' : 'regular'} />{href === '/asistan' ? 'AI' : <span className="max-[359px]:text-[0.59rem]">{href === '/istatistikler' ? <><span className="min-[440px]:hidden">Analiz</span><span className="max-[439px]:hidden">{label}</span></> : label}</span>}</Link>)}</nav>
+      <Toasts /><ColabTransfer/>
       <CommandMenu />
     </MotionConfig>
   );
@@ -53,7 +54,7 @@ function HeaderSearch() {
       <CaretRight size={13} /><Link href="/forum" className="font-semibold text-ink hover:text-link">Forum</Link>
       {path !== '/forum' && <><CaretRight size={13} />{path === '/forum/yeni' ? 'Konu aç' : 'Konu'}</>}
     </nav>
-    <span className="flex flex-1 justify-end"><CommandButton /></span></>
+    <span className="contents lg:flex lg:flex-1 lg:justify-end"><CommandButton /></span></>
   );
   return <CommandButton />;
 }
@@ -84,7 +85,7 @@ function Notifications() {
       {(close) => <>
         {!data?.items.length && <p className="p-3 text-sm text-muted">Bildirimin yok. Konularına gelen yanıtlar burada görünür.</p>}
         {unread > 0 && <button type="button" className="min-h-9 px-3 text-sm font-semibold text-link" onClick={() => api('POST', '/forum/notifications/read').then(() => mutate('/forum/notifications')).catch(toastError)}>Tümünü okundu say</button>}
-        {data?.items.map((n) => <Link key={n.id} href={n.link} onClick={close} className={cx('block rounded-2xl px-3 py-2 text-sm hover:bg-sunken', !n.readAt && 'font-semibold')}>{n.text}<span className="block text-xs font-normal text-muted">{ago(n.createdAt)}</span></Link>)}
+        {data?.items.map((n) => <Link key={n.id} href={n.link} onClick={close} className={cx('block rounded-2xl px-3 py-2 text-sm hover:bg-sunken', !n.readAt && 'font-semibold')}>{n.text}<span suppressHydrationWarning className="block text-xs font-normal text-muted">{ago(n.createdAt)}</span></Link>)}
       </>}
     </Popover>
   );

@@ -11,7 +11,18 @@ import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { figureSchema, generateFigures, modeSchema } from './visual-questions.js';
-import { EXAMS, SUBJECTS, DIFFICULTIES, chooseFigure, drawFigure, figureWidth, figureHeight, type Figure } from '@bisoru/core';
+import {
+  scenes,
+  sceneIn,
+  EXAMS,
+  SUBJECTS,
+  DIFFICULTIES,
+  chooseFigure,
+  drawFigure,
+  figureWidth,
+  figureHeight,
+  type Figure,
+} from '@bisoru/core';
 import { Auth, Limit, Me, parse } from './http.js';
 import type { User } from './generated/prisma/client.js';
 import { AiGateway } from './ai-gateway.js';
@@ -20,7 +31,9 @@ import { StorageService, uploadTmp } from './storage.service.js';
 import { generateText, normalize, optionKey } from './text-questions.js';
 import { checkLinear } from './check-linear.js';
 import { spawn } from 'node:child_process';
-import { citation, needsSource, verifiedQuestions } from './verified-questions.js';
+import { randomInt } from 'node:crypto';
+import { type PracticeItem, themeFor, alternatives, illustration, illustratedTask, quantitativeTheme } from '@bisoru/core';
+import { remember, citation, needsSource, verifiedQuestions } from './verified-questions.js';
 import { summary, research } from './exam-research.js';
 
 const selection = z
@@ -51,7 +64,9 @@ const item = z
   })
   .refine((q) => q.choices.every(Boolean) && new Set(q.choices.map(optionKey)).size === 5, 'Her soru için beş farklı seçenek yaz.');
 const make = selection.safeExtend({
+  layout: z.number().int().min(-1).max(5).optional(),
   visual: modeSchema.default('text'),
+  scene: z.enum(scenes).optional(),
   previousFigures: z.array(figureSchema).max(30).default([]),
   count: z.number().int().min(1).max(3),
   cloud: z.boolean(),
@@ -268,8 +283,11 @@ export class StudioController {
       if (!res.writableEnded) stop.abort();
     });
     const ref = info.program?.excerpt;
-    const kind = chooseFigure(d.visual, d.topic, d.subject);
-    if (needsSource(d.subject, d.topic + ' ' + d.notes, kind, d.style)) {
+    const kind = chooseFigure(d.visual, d.topic + ' ' + d.notes, d.subject) ?? chooseFigure(d.visual, d.topic, d.subject);
+    const atlas = d.layout !== undefined && (d.visual === 'auto' || d.visual === 'visual') && kind !== 'triangle';
+    if (!atlas && !kind && d.visual === 'visual')
+      throw new BadRequestException('Bu konu için uygun çizim bulunamadı. Soru görseli menüsünden bir tür seç.');
+    if (!atlas && needsSource(d.subject, d.topic + ' ' + d.notes, kind, d.style)) {
       const questions = await verifiedQuestions(this.ai, config, stop.signal, user.id, { ...d, kind, choices: 5 });
       return { items: questions.map((q) => ({ ...item.parse(q), sources: q.sources })) };
     }
@@ -286,7 +304,7 @@ export class StudioController {
         info.matched +
         '. Soru biçimi ipuçları: ' +
         info.patterns.map(([label, n]) => label + ' ' + n).join(', '),
-      kind
+      (kind && !atlas) || (atlas && quantitativeTheme(themeFor(d.subject, d.topic)))
         ? ''
         : basic
           ? 'Denklem parametrelerini seç. Soru ve çözüm bu verilerden üretilecek.'
@@ -297,6 +315,122 @@ export class StudioController {
     ]
       .filter(Boolean)
       .join('\n');
+    if (atlas) {
+      const theme = themeFor(d.subject, d.topic);
+      const prior = d.previousFigures.filter((f) => f.kind === 'illustration' && f.theme === theme && f.topic === d.topic);
+      const variant = (i: number) => (d.layout === -1 ? (prior.length + i) % 6 : d.layout!);
+      if (quantitativeTheme(theme)) {
+        const layouts = Array.from({ length: d.count }, (_, i) => alternatives(theme)[variant(i)]);
+        const request = {
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Sınav soruları için sayısal parametre seç. Her düzen için a (2-8), b (2-7), c (1-5) ver. Kolay sorularda küçük, zor sorularda büyük ve farklı değerler seç.',
+            },
+            { role: 'user', content: instructions + '\nDüzenler: ' + layouts.join(', ') },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'parameters',
+              strict: true,
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  items: {
+                    type: 'array',
+                    minItems: d.count,
+                    maxItems: d.count,
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      properties: {
+                        a: { type: 'integer', minimum: 2, maximum: 8 },
+                        b: { type: 'integer', minimum: 2, maximum: 7 },
+                        c: { type: 'integer', minimum: 1, maximum: 5 },
+                      },
+                      required: ['a', 'b', 'c'],
+                    },
+                  },
+                },
+                required: ['items'],
+              },
+            },
+          },
+          temperature: 0.8,
+          chat_template_kwargs: { enable_thinking: false },
+        };
+        const raw = await this.ai.generate(config, request, stop.signal, user.id, 'quiz');
+        let values: unknown;
+        try {
+          values = JSON.parse(raw);
+        } catch {}
+        const params = z
+          .object({
+            items: z.array(
+              z.object({ a: z.number().int().min(2).max(8), b: z.number().int().min(2).max(7), c: z.number().int().min(1).max(5) }),
+            ),
+          })
+          .safeParse(values);
+        const seen = new Set(prior.map((f) => JSON.stringify(drawFigure(f))));
+        return {
+          items: layouts.map((_, i) => {
+            const p = params.data?.items[i];
+            const seed = p ? p.a - 2 + 7 * (p.b - 2) + 42 * (p.c - 1) : randomInt(210);
+            for (let shift = 0; shift < (d.layout === -1 ? 6 : 1); shift++)
+              for (let j = 0; j < 210; j++) {
+                const f = illustration(theme, (variant(i) + shift) % 6, (seed + j * 43) % 210, d.topic);
+                const key = JSON.stringify(drawFigure(f));
+                if (seen.has(key)) continue;
+                seen.add(key);
+                return item.parse(illustratedTask(f, randomInt(5)));
+              }
+            throw new BadRequestException('Bu çizimin farklı örnekleri tükendi. Karışık seçimini veya başka bir görseli dene.');
+          }),
+        };
+      }
+      const verified = needsSource(d.subject, d.topic + ' ' + d.notes, undefined, d.style);
+      const questions: PracticeItem[] = verified
+        ? await verifiedQuestions(this.ai, config, stop.signal, user.id, { ...d, choices: 5 })
+        : await generateText(this.ai, config, stop.signal, user.id, {
+            ...d,
+            basic: false,
+            instructions:
+              instructions +
+              '\nKısa bir metin veya örnek (en fazla 160 karakter), ardından yeni satırda soru kökü yaz. Görsel düzenler: ' +
+              Array.from({ length: d.count }, (_, i) => alternatives(theme)[variant(i)]).join(', '),
+          });
+      return {
+        items: await Promise.all(
+          questions.map(async (q, i) => {
+            const original = q.question.trim();
+            let split = original.indexOf('\n');
+            if (split < 15 || split > 214) {
+              const boundary = original.slice(0, 211).search(/[.!?]\s+(?=[^.!?]*[?]?$)/);
+              split = original.length <= 214 ? original.length : boundary > 15 ? boundary + 1 : original.lastIndexOf(' ', 211);
+            }
+            if (split < 1) split = Math.min(180, original.length);
+            const copy = original.slice(0, split);
+            const rest = original.slice(split).trim();
+            const result = item.parse({
+              ...q,
+              question:
+                rest.length >= 6
+                  ? rest
+                  : rest
+                    ? original
+                    : d.exam === 'YDT'
+                      ? 'Choose the correct answer to the question in the image.'
+                      : 'Görseldeki sorunun doğru yanıtı hangisidir?',
+              figure: illustration(theme, variant(i), 0, d.topic, copy),
+            });
+            return q.sources ? remember({ ...result, sources: q.sources }) : result;
+          }),
+        ),
+      };
+    }
     if (kind) {
       const items = await generateFigures(this.ai, config, stop.signal, user.id, 'quiz', {
         kind,
@@ -305,6 +439,7 @@ export class StudioController {
         count: d.count,
         choices: 5,
         previous: d.previousFigures,
+        scene: d.scene ?? sceneIn(d.notes),
         prompt: instructions,
       });
       return { items: items.map((q) => item.parse(q)) };

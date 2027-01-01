@@ -45,6 +45,8 @@ export async function createApp(logger = true): Promise<INestApplication> {
   app.set('trust proxy', 'loopback');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-origin' } }));
   app.useBodyParser('json', { limit: '4mb' });
+  // Yanıtlar, yüklenen görseller ve PDF'ler arama sonucunda tek başına çıkmaz.
+  app.use((_req: unknown, res: Response, next: NextFunction) => { res.setHeader('X-Robots-Tag', 'noindex'); next(); });
   const db = app.get(PrismaService);
   app.use(async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {

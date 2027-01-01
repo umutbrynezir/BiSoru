@@ -71,7 +71,7 @@ export function Story() {
         </motion.div>
       </div>
       <ol ref={list} className="max-lg:pb-[10dvh]">{STEPS.map((s, i) => (
-        <li key={s.title} data-step={i} className={cx('flex min-h-[46dvh] flex-col justify-center transition-opacity duration-300 lg:min-h-[78dvh]', step !== i && 'lg:opacity-35')}><h2 className="text-[clamp(2rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.045em]">{s.title}</h2><p className="mt-5 max-w-[38ch] text-lg text-muted lg:text-xl">{s.text}</p></li>))}</ol>
+        <li key={s.title} data-step={i} className={cx('flex min-h-[46dvh] flex-col justify-center lg:min-h-[78dvh] [&>h2]:transition-opacity [&>h2]:duration-300', step !== i && 'lg:[&>h2]:opacity-50')}><h2 className="text-[clamp(2rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.045em]">{s.title}</h2><p className="mt-5 max-w-[38ch] text-lg text-muted lg:text-xl">{s.text}</p></li>))}</ol>
     </section>
   );
 }

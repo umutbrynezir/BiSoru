@@ -11,6 +11,9 @@ const demo = process.env.NODE_ENV === 'development' && (process.env.BISORU_DEMO 
 const port = demo ? '4002' : process.env.API_PORT || local.API_PORT || '4000';
 if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('API_PORT geçersiz.');
 const api = `http://127.0.0.1:${port}`;
+// Sunucuda çizilen sayfalar API'yi buradan okur. Site adresi kök .env dosyasından gelir, yoksa derlemede localhost yazılırdı.
+process.env.BISORU_API_URL = api;
+if (local.WEB_ORIGIN) process.env.WEB_ORIGIN ||= local.WEB_ORIGIN;
 export default {
   turbopack: { root: path.resolve(import.meta.dirname, '../..') },
   agentRules: false,

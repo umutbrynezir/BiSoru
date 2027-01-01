@@ -1,4 +1,6 @@
 import { lessonNames, lessonAlt, lessonFor, isLesson, type LessonFigure } from './lessons.js';
+import { drawTriangle, triangleAlt, hasTriangle, sceneIn, type Scene } from './triangle-scenes.js';
+export * from './triangle-scenes.js';
 import { drawLesson } from './lesson-drawing.js';
 export * from './lessons.js';
 export const figureNames = {
@@ -12,16 +14,25 @@ export const figureNames = {
 } as const;
 export type FigureKind = keyof typeof figureNames;
 export type FigureMode = FigureKind | 'text' | 'auto' | 'visual';
+export * from './atlas.js';
+import { paint, type Illustration } from './atlas.js';
 export type Figure =
+  | Illustration
   | LessonFigure
   | { kind: 'bars' | 'line'; title: string; labels: string[]; values: number[] }
   | { kind: 'table'; title: string; rows: [string, string][] }
-  | { kind: 'triangle'; a: number; b: number }
+  | { kind: 'triangle'; a: number; b: number; scene?: Scene }
   | { kind: 'balance'; count: number; extra: number; total: number }
   | { kind: 'circuit'; r1: number; r2: number; voltage: number };
 
 export function chooseFigure(mode: FigureMode, topic: string, subject?: string): FigureKind | undefined {
   if (mode === 'text') return;
+  if (
+    (!subject || subject === 'Matematik' || subject === 'Geometri') &&
+    (hasTriangle(topic) || sceneIn(topic)) &&
+    ['auto', 'visual', 'table'].includes(mode)
+  )
+    return 'triangle';
   if (mode !== 'auto' && mode !== 'visual') return mode;
   const t = topic.toLocaleLowerCase('tr-TR');
   if (/sütun graf|çubuk graf|bar chart/.test(t)) return 'bars';
@@ -40,7 +51,7 @@ export function chooseFigure(mode: FigureMode, topic: string, subject?: string):
   if (/grafik|veri analizi|istatistik|nüfus|frekans|yüzde|olasılık/.test(t)) return 'bars';
   if (/hücre|organel|karışım|element|periyodik|başkent/.test(t)) return 'table';
 
-  return mode === 'visual' || /görsel|şekilli|gorsel/.test(t) ? 'table' : undefined;
+  return undefined;
 }
 
 export type DrawingPart =
@@ -58,10 +69,15 @@ const ink = '#182C4E',
   line = '#CBD7EA';
 const fmt = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 export function figureAlt(f: Figure): string {
+  if (f.kind === 'illustration')
+    return paint(f)
+      .parts.map((p) => (p.op === 'text' ? p.text : ''))
+      .filter(Boolean)
+      .join(', ');
   if ('labels' in f && isLesson(f.kind)) return lessonAlt(f as LessonFigure);
   switch (f.kind) {
     case 'triangle':
-      return 'ABC dik üçgeninde B dik açı, AB ' + f.a + ' cm ve BC ' + f.b + ' cm.';
+      return triangleAlt(f);
     case 'balance':
       return 'Dengede terazi. Sol kefede ' + f.count + ' adet x gramlık kütle ve ' + f.extra + ' gram, sağda ' + f.total + ' gram.';
     case 'circuit':
@@ -76,6 +92,7 @@ export function figureAlt(f: Figure): string {
 
 // Web ve PDF aynı çizim komutlarını kullanır. Metin, çizim yoluna veya HTML'e dönüştürülmez.
 export function drawFigure(f: Figure) {
+  if (f.kind === 'illustration') return paint(f).parts;
   const parts: DrawingPart[] = [];
   const path = (d: string, stroke?: string, fill?: string, width = 1.6) => parts.push({ op: 'path', d, stroke, fill, width });
   const rect = (x: number, y: number, w: number, h: number, fill: string, stroke?: string) =>
@@ -137,18 +154,7 @@ export function drawFigure(f: Figure) {
     });
     path('M214 35V191', '#FFFFFF');
   } else if (f.kind === 'triangle') {
-    const scale = Math.min(134 / f.a, 292 / f.b),
-      w = f.b * scale,
-      h = f.a * scale,
-      x = 230 - w / 2,
-      y = 102 + h / 2;
-    path('M' + x + ' ' + (y - h) + 'V' + y + 'H' + (x + w) + 'Z', blue, pale, 2.6);
-    path('M' + x + ' ' + (y - 14) + 'h14v14', blue, '#FFFFFF');
-    text(x - 9, y - h - 13, 'A', 16);
-    text(x - 13, y + 11, 'B', 16);
-    text(x + w + 13, y + 6, 'C', 16);
-    text(x - 36, y - h / 2, f.a + ' cm', 14, teal);
-    text(230, y + 19, f.b + ' cm', 14, teal);
+    drawTriangle(f, { text, rect, dot, path });
   } else if (f.kind === 'balance') {
     path('M230 36L205 179H255Z', ink, pale, 2);
     path('M34 46H426', ink, undefined, 6);

@@ -12,9 +12,15 @@ import { NAV } from './sidebar';
 
 const useCommand = create<{ open: boolean }>(() => ({ open: false }));
 export const openCommand = () => useCommand.setState({ open: true });
+/** Telefonda tarayıcı çubuğu, seçilen temanın zeminiyle aynı renkte olur. */
+export const paintBar = () => {
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = color; });
+};
 export const flipTheme = () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
+  paintBar();
   try { localStorage.setItem('bisoru:tema', next); } catch { /* özel pencere */ }
 };
 

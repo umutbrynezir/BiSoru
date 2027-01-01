@@ -9,6 +9,7 @@ import { ago, date } from '@/lib/format';
 import type { DailyResult, Home as HomeData } from '@/lib/types';
 import { Bubble, cx, Empty, LinkButton, LoadError, Skeleton, toastError } from '@/ui';
 import { Burst } from '@/ui/burst';
+import { MotionToggle } from '@/ui/motion-toggle';
 import { Satin } from '@/ui/satin';
 import { ContinueCard, Shelf, TONE } from './resource-bits';
 import { AiButton } from './tutor';
@@ -25,7 +26,7 @@ export function Dashboard() {
       <div className="grid gap-5">
         {data?.announcement && <p className="flex items-center gap-3 rounded-full bg-tint px-5 py-3 font-medium"><Megaphone size={20} className="shrink-0 text-link" />{data.announcement}</p>}
         <section className="rise night grid items-center gap-10 rounded-[1.75rem] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:p-14">
-          <Satin />
+          <Satin /><MotionToggle className="!absolute top-3 right-3 pointer-coarse:hidden" />
           <div className="grid gap-6">
             <h1 className="parlak text-[clamp(2.6rem,6.4vw,4.5rem)] leading-[1] tracking-[-0.05em]">{me && data?.today ? <>Merhaba {me.name.split(' ')[0]}</> : 'Her şey BiSoru ile başlar.'}</h1>
             <p className="max-w-[40ch] text-lg text-[#eaf1ff]">{me && data?.today ? (data.today.answered >= data.today.goal ? 'Bugünün hedefini tamamladın. Buradan sonrası fazladan.' : `Bugünün hedefine ${data.today.goal - data.today.answered} soru kaldı.`) : 'Test kitabının PDF’ini aç, üzerinde çöz, netini gör. Ücretsiz.'}</p>

@@ -1,5 +1,6 @@
 'use client';
 import { useRef, type ReactNode } from 'react';
+import { MotionToggle } from './motion-toggle';
 
 /** Sayfa başlığı: saten zemin ve çerçeveden taşan üç boyutlu nesne. Görseller scripts/gorsel ile üretilir. */
 export function Banner({ title, text, art, children }: { title: string; text?: ReactNode; art: 'kutuphane' | 'coz' | 'istatistik' | 'yanlislar' | 'asistan'; children?: ReactNode }) {
@@ -16,6 +17,7 @@ export function Banner({ title, text, art, children }: { title: string; text?: R
         <div className="max-sm:pr-28"><h1 className="parlak sm:!text-[clamp(2.4rem,4.4vw,3.4rem)]">{title}</h1>{text && <p className="mt-2 max-w-[46ch] text-[#c9d6f2] sm:text-lg">{text}</p>}</div>
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
+      <MotionToggle className="absolute right-3 bottom-3" />
       <div aria-hidden className="suzul pointer-events-none absolute -top-3 -right-3 w-40 sm:-top-9 sm:right-2 sm:w-72 md:-top-14 md:right-6 md:w-[26rem]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={img} src={`/gorsel/${art}.webp`} alt="" width={1120} height={900} fetchPriority="high" className="h-auto w-full transition-transform duration-500 ease-out [filter:drop-shadow(0_26px_24px_rgb(2_8_30/0.5))]" />

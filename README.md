@@ -35,7 +35,7 @@ Deneme modunda [Yönetim panelini](http://localhost:3000/yonetim) açıp **Kod d
 - **PDF yönetimi** ile 100 MB'a kadar PDF seç, yayın iznini belirt ve onayla. Yayımlanan PDF kütüphaneye eklenir. Yayından kaldırılan dosya sahibinin özel arşivine döner.
 - **Üyeler** bölümünde ad, kullanıcı adı veya e-posta ile arama yap. Kendi rolünün altındaki üyeleri düzenleyebilirsin. Üyelik açıkken rol veya e-posta değişirse o hesabın oturumları kapatılır.
 - [**API yönetimi**](http://localhost:3000/yonetim/api) sayfasında **Anahtar ekle** ile bir OpenAI proje anahtarı kaydet. **Bağlantıyı test et** yalnızca model listesine erişimi denetler. **Modeli düzenle** ile sağlayıcıyı, anahtarı, Chat Completions uyumlu model kimliğini, token sınırını ve zaman aşımını ayarla. OpenAI seçildiğinde tüm kullanıcıların asistan istekleri OpenAI’a gönderilir ve kullanım ücretli olabilir. Görsel ve alıştırma görevlerinde ilgili modeli ayrıca dene.
-- Varsayılan sağlayıcı yerel modeldir. Ortamda varsa `OPENAI_API_KEY` salt okunur bir seçenek olarak sunulur. Etkin kayıt kaldırıldığında yeni istekler yerel modele döner. BiSoru’dan kaldırmak OpenAI’daki anahtarı iptal etmez.
+- Varsayılan sağlayıcı Google Colab’dır. Ortamda varsa `OPENAI_API_KEY` salt okunur bir seçenek olarak sunulur. Etkin kayıt kaldırıldığında yeni istekler Colab’a döner. BiSoru’dan kaldırmak OpenAI’daki anahtarı iptal etmez.
 - Panelden girilen anahtarlar AES-256-GCM ile şifrelenir. Sunucu anahtarı kullanıcının ev klasöründe `.bisoru/demo.key` veya `.bisoru/server.key` dosyasında saklanır. Sunucuya ilk kayıttan önce 32 rastgele baytın Base64 karşılığını `BISORU_VAULT_SECRET` olarak da verebilirsin. Veritabanı taşınırsa aynı şifreleme anahtarı gerekir. Bu anahtarı ayrı ve güvenli yedekle.
 - 7 ve 30 günlük istatistiklerde her model çağrısı ayrı sayılır. Token sayıları sağlayıcı bildirdiğinde ölçülür. İstek geçmişi ve işlem günlüğü son 100 kaydı gösterir. Soru, yanıt ve API anahtarı değerleri günlüğe yazılmaz.
 
@@ -57,10 +57,11 @@ Tarihsel tarama 1999–2026 aralığındaki erişilebilen ÖSS, YGS, LYS ve YKS 
 
 Asistan `/asistan` adresinde, giriş yapan öğrenciler için çalışır. Yanlış defterinde **Yapay zekâ ile çöz** seçeneğini aç, PDF önizlemesini kontrol et ve **Çözümü göster** düğmesine bas. PDF çözüm ekranında AI sekmesinden bir soru kırpabilirsin. Forumdaki yazı önerileri taslaktır, göndermeden önce kontrol et.
 
-Yerel yapay zekâ kurulumu için Windows x64, Vulkan destekli ekran kartı ve yaklaşık 3,5 GB disk alanı gerekir. Proje dizininde bir kez `npm run ai:setup` çalıştır. Kurulum betiği [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13869) ve [Qwen3.5-4B GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) dosyalarını `.ai` altına indirir, SHA-256 değerlerini doğrular. Model dosyaları Git'e eklenmez. Mevcut kurulumda API anahtarı gerekmez.
+Varsayılan sağlayıcı Google Colab'da çalışan Qwen3.5-9B modelidir. Sunucuda model çalışmaz. Öğrenci bir istek gönderince ekranda görev kartı açılır: istek dosyası indirilir, Colab defterinde çalıştırılır, yanıt dosyası karta geri yüklenir. Yönetim panelinden OpenAI seçilirse bu adımlar gerekmez.
 
-- `npm run ai:setup -- --9b` komutu [Qwen3.5-9B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/3885219b6810b007914f3a7950a8d1b469d598a5) ve kendi görsel kodlayıcısını kurar. Yaklaşık 6,6 GB ek alan kullanır. Mevcut 4B dosyaları korunur. [Modeli düzenle](http://localhost:3000/yonetim/api#model) ekranında sağlayıcı olarak Yerel model seçip kurulu modeller arasında geçiş yapabilirsin. Seçim site genelinde geçerlidir. 9B çalışırken görsel kodlayıcı sistem belleğini kullanır.
-- Yerel model BiSoru sunucusunda ilk istekte açılır ve 3 dakika boş kaldığında kapanır. Aynı anda tek yanıt üretir. Kullanıcı başına saatte 40 istek sınırı vardır.
+- Defter adresi `apps/web/src/features/colab-transfer.tsx` içindedir. Öğrencilerin açabilmesi için defterin Google Drive'da "bağlantıya sahip olan herkes görüntüleyebilir" olarak paylaşılması gerekir.
+- Görev 8 dakika bekler. Kullanıcı başına aynı anda tek görev ve saatte 40 istek sınırı vardır. Bekleyen görevler bellekte tutulur, API yeniden başlarsa silinir.
+- `npm run ai:setup` önceki yerel kurulumdan kalmıştır, bu akış için gerekmez.
 - İsteklerde metin, varsa seçilen görsel ve son iki konuşma turu kullanılır. Asistan konuşmaları veritabanına yazılmaz. Kırpma yapılamazsa önizlemede sayfanın tamamı gösterilir. Gerekirse önce sayfayı değiştir veya görseli kaldır.
 - Deneme sonuçları ve yanlış kayıtlarında çözüm ve hata analizi için cevap anahtarı kullanılabilir. İpucu moduna anahtar eklenmez. AI testleri deneme netini, istatistikleri veya tekrar gününü değiştirmez.
 - Otomatik denetimler alıştırmaların biçimini kontrol eder. Üretilen soruların ve çözümlerin doğruluğunu ayrıca kontrol et.
@@ -85,13 +86,22 @@ Yerel yapay zekâ kurulumu için Windows x64, Vulkan destekli ekran kartı ve ya
 - **Kenar çubuğu 1024 piksel ve üzerinde görünür.** Geniş veya dar olması tarayıcıda saklanır, daha küçük ekranlarda alt menü kullanılır.
 - **Görünüm dili:** Saten yüzey (`.night`, üstündeki içerik `.cam`), kumaş ciltli kitap (`.book`), ışık alan kart (`shadow-lift`) ve boncuk noktalar (`.boncuk`).
 - **Sayfa başlıkları** `ui/banner.tsx` bileşenidir. Üç boyutlu görseller `public/gorsel` içinde hazır durur. Yeniden üretmek için `node apps/web/scripts/gorsel/sunucu.mjs` çalıştırıp http://localhost:5599 adresini aç. Sahneler `sahne.html` içindedir.
-- **Ana sayfadaki canlı saten** `ui/satin.tsx` içinde WebGL ile çizilir. WebGL yoksa aynı yüzeyin durağan görseli görünür. Sarı yalnızca fosforlu kalem vurgusunda kullanılır.
+- **Ana sayfadaki canlı saten** `ui/satin.tsx` içinde WebGL ile çizilir. Açılışı bekletmemek için tarayıcı boştayken başlar. WebGL yoksa ve dokunmatik ekranlarda aynı yüzeyin durağan görseli görünür. Sürekli hareket `MotionToggle` düğmesiyle durdurulur, seçim tarayıcıda saklanır. Sarı yalnızca fosforlu kalem vurgusunda kullanılır.
 - **Zemin:** `.zemin` katmanı ışık, optik form filigranı (`public/optik.svg`, `scripts/optik-desen.mjs` ile üretilir) ve kâğıt dokusundan oluşur. Çözme ekranında yoktur. Yoğunluğu `--filigran` ve `--doku` değişkenleri belirler.
 - **Hızlı arama (Ctrl K)** sayfaları, işlemleri, kaynakları ve forum konularını tek kutuda bulur. Yeni bir işlem `features/command.tsx` içindeki listeye eklenir.
 - **Çalışma ekranı tek bir adım önerir** (`features/today.tsx`): yarım test, bekleyen tekrar, açık PDF, yeni test sırasıyla. `/yanlislar?basla=1` listeyi atlayıp tekrar turunu açar.
 - **Sayfa ve kapak geçişleri** `ui/transition.tsx` içindedir. Aynı ekranda bir kaynağın kapağı yalnızca bir kez `CoverTransition` ile sarılmalıdır.
 - **Çözme ekranında odak modu (F) ve kısayol penceresi (?)** vardır. Telefonda etkin soru, optik form açılmadan alt çubuktan işaretlenir.
 - **Sayfa tonu (beyaz, krem, gece) yalnızca görünümü değiştirir.** Kayıtlı çizim renkleri aynı kalır.
+
+## Arama motorları ve yapay zekâ araçları
+
+- **Açık sayfalar dolu HTML ile gelir.** Ana sayfa, kütüphane, kaynak ve forum sayfaları API'yi sunucuda okur (`lib/server.ts`), veriyi `Seed` ile tarayıcıya devreder. Yeni bir açık sayfa aynı yolu izlemelidir.
+- **Başlık, açıklama ve asıl adres** `lib/seo.ts` içindeki `open()` ile verilir. Kişisel sayfalar `hidden` kullanır ve dizine alınmaz. Öğrencilerin çoğu reşit olmadığı için profil sayfaları da dizine kapalıdır.
+- **`/sitemap.xml`** yalnızca yayındaki kaynakları ve kaldırılmamış konuları içerir. `/robots.txt` ve `/llms.txt` adresleri de hazırdır. API yanıtları `X-Robots-Tag: noindex` taşır.
+- **Tanıtım metni ve sık sorulan sorular** tek yerdedir: `lib/about.ts`. Ana sayfa ve `/llms.txt` aynı metni kullanır.
+- **Paylaşım görseli** `node apps/web/scripts/gorsel/paylasim.mjs` ile yeniden üretilir.
+- **`WEB_ORIGIN` derlemeden önce ayarlanmalıdır.** Asıl adresler ve paylaşım bağlantıları bu değerden yazılır.
 
 ## Yapılandırma
 

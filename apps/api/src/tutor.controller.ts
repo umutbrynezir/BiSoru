@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Post, Res, ServiceUnavailableException } from '@nestjs/common';
+import {pending,finish} from './colab.js';import { Query,Header,BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Post, Res, ServiceUnavailableException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -88,6 +88,8 @@ function format(task: AiTask) {
 export class TutorController {
   constructor(private readonly model: AiGateway, private readonly db: PrismaService) {}
 
+  @Get('colab') @Header('Cache-Control','no-store') job(@Me() user:User,@Query('id') id?:string){return pending(user.id,id)}
+@Post('colab') @HttpCode(200) result(@Me() user:User,@Body() body:unknown){return finish(user.id,body)}
   @Get('status')
   status() { return this.model.status(); }
 

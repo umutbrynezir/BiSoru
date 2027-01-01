@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { MagnifyingGlass, Sparkle, X } from '@phosphor-icons/react';
 import { DIFFICULTIES, EXAMS, OFFICIAL_LINKS, RESOURCE_KINDS, SUBJECTS } from '@bisoru/core';
 import { useApi, useMe } from '@/lib/api';
+import { num } from '@/lib/format';
 import type { Resource } from '@/lib/types';
 import { Button, cx, Empty, LinkButton, LoadError, Select, Skeleton } from '@/ui';
 import { Banner } from '@/ui/banner';
@@ -168,7 +169,7 @@ export function Library({ initial }: { initial: Record<string, string> }) {
         <Skeleton kind="cards" />
       ) : data.items.length ? (
         <section aria-label="Kaynaklar">
-          <p aria-live="polite" className="mb-5 text-sm text-muted">{data.total} kaynak</p>
+          <p aria-live="polite" className="mb-5 text-sm text-muted">{num(data.total)} kaynak</p>
           <LibraryCards items={data.items} />
           {data.total > 24 && (
             <div className="mt-8 flex items-center gap-3">

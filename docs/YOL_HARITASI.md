@@ -44,7 +44,8 @@
 - [ ] 18 yaş altı kullanıcılar için veli onayı sürecini hukukçuyla netleştir
 - [ ] Gerçek PostgreSQL'de `npm run setup` ve testleri çalıştır (şimdiye kadar yalnızca PGlite ile denendi)
 - [ ] `/api` yolunu ters vekil sunucuda doğrudan API'ye yönlendir, büyük yüklemeler Next.js belleğinden geçmesin
-- [ ] HTTPS ve `WEB_ORIGIN` ayarla
+- [ ] HTTPS ve `WEB_ORIGIN` ayarla (`npm run build` çalıştırmadan önce)
+- [ ] Siteyi Google Search Console ve Bing Webmaster Tools'a ekle, `/sitemap.xml` adresini gönder
 - [ ] Yüklenen dosyalar için zararlı yazılım taraması ekle
 - [ ] Kullanıcı başına depolama kotası koy
 - [ ] ÖSYM takviminde sınav tarihlerini yeniden doğrula

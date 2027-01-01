@@ -133,7 +133,7 @@ export function Tutor({ tasks, context = '', pdf, image, mistakeId, answer, onUs
   }
   const canSend = !!(prompt.trim() || material || context.trim()) &&
     (!attached || !!material) && (!pdf || !!material || !!prompt.trim() || !['solve', 'hint', 'diagnose'].includes(task)) && !pending && status.data?.installed !== false;
-  if (loading) return <CircleNotch className="animate-spin" />;
+  if (loading) return <div role="status" aria-label="Yükleniyor" className={hub ? 'min-h-[30rem]' : undefined}><CircleNotch className="animate-spin" /></div>;
   if (!me && !hub) return <div className="grid justify-items-start gap-4">
     <p>Yapay zekâ ile çalışmak için giriş yap.</p>
     <LinkButton href={'/giris?devam=' + encodeURIComponent(location.pathname + location.search)}>Giriş yap</LinkButton>
@@ -184,7 +184,7 @@ export function Tutor({ tasks, context = '', pdf, image, mistakeId, answer, onUs
     </fieldset>
     {status.data?.installed === false && <p role="alert" className="text-sm text-bad-ink">Seçilen model hazır değil. Yönetim panelinden model ayarlarını kontrol et.</p>}
     <p className="flex items-start gap-2 text-xs leading-relaxed text-muted">
-      <LockKey size={16} className="shrink-0" />{status.data?.cloud ? 'Sorun, eklerin ve ilgili çalışma bilgilerin OpenAI’a gönderilir.' : 'BiSoru sunucusunda işlenir.'} Kişisel bilgi ekleme. Yapay zekâ hata yapabilir, sonuçları kontrol et.
+      <LockKey size={16} className="shrink-0" />{status.data?.cloud ? 'Sorun, eklerin ve ilgili çalışma bilgilerin OpenAI’a gönderilir.' : 'İstek dosyanı yüklediğinde soru ve eklerin Google Colab’da işlenir.'} Kişisel bilgi ekleme. Yapay zekâ hata yapabilir, sonuçları kontrol et.
     </p>
     <div className="grid min-w-0 gap-4">
       {turns.map((turn, i) => <div key={i} ref={!busy && i === turns.length - 1 ? output : undefined} className="grid min-w-0 scroll-mt-24 gap-3">
@@ -192,7 +192,7 @@ export function Tutor({ tasks, context = '', pdf, image, mistakeId, answer, onUs
         <ReplyPanel reply={turn.reply} onUse={i === 0 ? onUse : undefined} />
       </div>)}
       {busy && <div ref={output} role="status" className="flex scroll-mt-24 flex-wrap items-center gap-2 rounded-2xl bg-tint p-4 text-sm font-semibold text-link">
-        <CircleNotch size={20} className="animate-spin" /><span>Yanıt hazırlanıyor…<span className="mt-1 block text-xs font-normal">İlk istekte modelin yüklenmesi bir dakika sürebilir.</span></span>
+        <CircleNotch size={20} className="animate-spin" /><span>Yanıt hazırlanıyor…<span className="mt-1 block text-xs font-normal">{status.data?.cloud?'OpenAI yanıtı bekleniyor.':'Colab görev kartındaki adımları izle.'}</span></span>
         <Button className="ml-auto" small variant="ghost" onClick={() => controller.current?.abort()}><StopCircle />Durdur</Button>
       </div>}
       {error && <p role="alert" className="rounded-2xl bg-bad/10 p-4 text-sm text-bad-ink">{error}</p>}

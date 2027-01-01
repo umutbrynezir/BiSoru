@@ -24,7 +24,15 @@ function key(q: PracticeItem) {
   return path.join(
     library,
     createHash('sha256')
-      .update(JSON.stringify([q.question, q.choices, q.answer, q.explanation, q.figure ?? null]))
+      .update(
+        JSON.stringify([
+          q.question,
+          q.choices,
+          q.answer,
+          q.explanation,
+          q.figure?.kind === 'illustration' ? { ...q.figure, variant: 0 } : (q.figure ?? null),
+        ]),
+      )
       .digest('hex') + '.json',
   );
 }
@@ -304,7 +312,9 @@ export function snippets(pages: Page[], query: string) {
     const title = fold(page.title);
     for (const sentence of page.text.split(/(?<=[.!?])\s+|[•●▪]\s*/)) {
       // Drop repeated headings from book indexes, preserving a literal substring of the page.
-      const line = sentence.trim().replace(/^([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)(?:’[a-zçğıöşü]+)? (?:[A-ZÇĞİÖŞÜ][a-zçğıöşü’]+ ){1,5}(?=\1, )/u, '');
+      const line = sentence
+        .trim()
+        .replace(/^([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)(?:’[a-zçğıöşü]+)? (?:[A-ZÇĞİÖŞÜ][a-zçğıöşü’]+ ){1,5}(?=\1, )/u, '');
       if (
         /^(bölüm|ünite|kazanım|dikkat|kaynak)|\d\.$|[A-ZÜĞŞİÇÖ]{4,} [A-ZÜĞŞİÇÖ]{3,}|[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?: [A-ZÇĞİÖŞÜ][a-zçğıöşü]+){4}/u.test(
           line,
@@ -330,11 +340,13 @@ export function snippets(pages: Page[], query: string) {
         )
       )
         continue;
-      if (topic.includes('ilk cag') && !/ilk ?cag/.test(l)) continue;
+      const ancient =
+        topic === 'ilk cag' && /ilk ?cag|sumerler|hititler|asurlular|urartular|frigler|lidyalilar|babiller|fenikeliler/.test(l);
+      if (topic.includes('ilk cag') && !ancient && !/ilk ?cag/.test(l)) continue;
       const hits = keywords.filter((k) => matches(l, k)).length;
       const anchor = tdv && keywords.some((k) => matches(title, k));
-      if (keywords.length && !hits && !anchor) continue;
-      if (keywords.length > 1 && !anchor && hits < Math.min(2, keywords.length)) continue;
+      if (!ancient && keywords.length && !hits && !anchor) continue;
+      if (!ancient && keywords.length > 1 && !anchor && hits < Math.min(2, keywords.length)) continue;
       seen.add(line);
       const rank =
         hits * 3 +
@@ -386,6 +398,81 @@ export function fromQuote(row: Candidate, answer: string, wrong: string[], n: nu
   if (masked.replace('_____', q.choices['ABCDE'.indexOf(q.answer)]) !== line) return;
   return q;
 }
+function languagePractice(pages: Page[], topic: string, n: number, take: (q: Verified) => void) {
+  const m = pages.filter((p) => p.title.startsWith('MEB'));
+  if (topic === 'yazim kurallari') {
+    const entries = [
+      'birçok',
+      'hiçbir',
+      'birkaç',
+      'herhangi',
+      'biraz',
+      'her şey',
+      'pek çok',
+      'bir şey',
+      'her gün',
+      'hiç kimse',
+    ].flatMap((word) => {
+      const page = m.find((p) => (' ' + p.text + ' ').includes(' ' + word + ' '));
+      return page ? [{ word, page }] : [];
+    });
+    if (entries.length >= 5) {
+      for (let i = 0; i < entries.length; i++) {
+        const group = entries.concat(entries).slice(i, i + 5);
+        const line = group
+          .map((e) => e.word.replace(' ', ' / '))
+          .map((w) => (w.includes('/') ? w : w.replace(/^(bir|hiç|her)/, '$1 / ')))
+          .join('   •   ');
+        const count = group.filter((e) => e.word.includes(' ')).length;
+        take(
+          build(
+            line + '\nEğik çizgiyle bölünen ifadelerden kaçı ayrı yazılır?',
+            String(count),
+            ['0', '1', '2', '3', '4', '5'],
+            'Kaynak metinlerdeki yazımlar şöyledir: ' +
+              group.map((e) => e.word).join(', ') +
+              '. Ayrı yazılan ifade sayısı ' +
+              count +
+              '.',
+            group.map((e) => e.page),
+            n,
+          ),
+        );
+      }
+    }
+  }
+  if (topic === 'noktalama' || topic === 'noktalama isaretleri') {
+    const marks: Record<string, string> = {
+      ',': 'Virgül',
+      ':': 'İki nokta',
+      ';': 'Noktalı virgül',
+      '’': 'Kesme işareti',
+      '.': 'Nokta',
+      '!': 'Ünlem işareti',
+      '?': 'Soru işareti',
+    };
+    const lines = snippets(m, '').filter(
+      (r) => r.line.length < 156 && !/^[A-ZÇĞİÖŞÜ]{3}|^Korkma|^BÖLÜM|[0-9]/.test(r.line) && !/[“”()]/.test(r.line),
+    );
+    for (let i = 0; i < 8; i++)
+      for (const mark of [':', ';', ',', '’', '.']) {
+        const entry = lines.filter((r) => r.line.includes(mark))[i];
+        if (!entry) continue;
+        const masked = entry.line.replace(mark, '(…)');
+        if (masked.replace('(…)', mark) !== entry.line) continue;
+        take(
+          build(
+            '“' + masked + '”\nKaynak metinde (…) yerine hangi noktalama işareti kullanılmıştır?',
+            marks[mark],
+            Object.values(marks),
+            'MEB metnindeki özgün işaret ' + marks[mark].toLocaleLowerCase('tr') + ' (' + mark + ').',
+            [entry.page],
+            n,
+          ),
+        );
+      }
+  }
+}
 export async function verifiedQuestions(
   ai: AiGateway,
   config: Parameters<AiGateway['generate']>[0],
@@ -418,6 +505,7 @@ export async function verifiedQuestions(
   }
   if (historyMode && (!/karar|cemiyet|manda/.test(context) || !context.includes('sivas')))
     history(pages, { ...opts, topic: query }).forEach(take);
+  if (opts.subject === 'Türkçe') languagePractice(pages, fold(opts.topic), opts.choices, take);
   maps(pages, opts).forEach(take);
   if (accepted.length === opts.count) return Promise.all(accepted.map(remember));
   const pool = snippets(

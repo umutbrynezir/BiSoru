@@ -141,7 +141,7 @@ export class AiAdminController {
     const d = parse(settings, body);
     if (isLocal(d.model) !== (d.keyId === null)) throw new BadRequestException('Sağlayıcı ve anahtar uyuşmuyor.');
     if (d.keyId) await this.ai.credential(d.keyId);
-    else if (!this.local.installed(d.model)) throw new BadRequestException('Yerel modelin dosyaları eksik. Kurulu bir model seç.');
+    else if (!this.local.installed(d.model)) throw new BadRequestException('Colab için Qwen3.5-9B seç.');
     await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "AiSettings" WHERE "id" = 'tutor' FOR UPDATE`;
       if (d.keyId && d.keyId !== 'env' && !(await tx.aiCredential.count({ where: { id: d.keyId } })))

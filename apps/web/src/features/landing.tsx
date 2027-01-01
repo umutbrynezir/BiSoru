@@ -2,12 +2,14 @@
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowUpRight, CheckCircle } from '@phosphor-icons/react';
+import { ArrowUpRight, CheckCircle, Plus } from '@phosphor-icons/react';
 import { dayKey, EXAM_DATES, FORUM_CATEGORIES, OFFICIAL_LINKS, shiftDay } from '@bisoru/core';
 import { mutate, useApi } from '@/lib/api';
+import { FAQ, INTRO } from '@/lib/about';
 import { ago, date, num } from '@/lib/format';
 import type { Home as HomeData, Resource } from '@/lib/types';
 import { cx, LinkButton, LoadError, Skeleton } from '@/ui';
+import { MotionToggle } from '@/ui/motion-toggle';
 import { Satin } from '@/ui/satin';
 import { Daily, Finder } from './home';
 import { DemoSheet } from './landing-demo';
@@ -25,7 +27,7 @@ export function Landing() {
       <div className="grid gap-5">
         {data?.announcement && <p className="rounded-full bg-surface px-5 py-3 shadow-lift font-medium">{data.announcement}</p>}
         <section className="night grid items-center gap-12 rounded-[1.75rem] px-5 py-12 sm:p-12 xl:min-h-[44rem] xl:grid-cols-[1.05fr_1fr] xl:gap-14 xl:p-16">
-          <Satin emboss={1} />
+          <Satin emboss={1} /><MotionToggle className="!absolute top-3 right-3 pointer-coarse:hidden" />
           <div className="grid max-w-2xl gap-7">
             <h1 className="parlak text-[clamp(3rem,6.6vw,5.75rem)] leading-[1.07] font-[520] tracking-[-0.048em]">Her şey <span className="marker">BiSoru</span> ile başlar.</h1>
             <p className="max-w-[36ch] text-xl leading-relaxed text-[#c3d0ec]">Test kitabının PDF’ini aç, üzerinde çöz, netini gör. Ücretsiz.</p>
@@ -52,10 +54,15 @@ export function Landing() {
 
       {data && <section className="grid gap-14 lg:grid-cols-2 lg:gap-16">
         <div className="rounded-[1.5rem] bg-surface p-6 shadow-lift sm:p-9"><div className="mb-4 flex items-center justify-between gap-4"><h2>Forumda son konuşulanlar</h2></div>
-          {data.threads.length ? <ul className="-mx-3">{data.threads.map((t) => <li key={t.id}><Link href={`/forum/${t.id}`} className="block rounded-2xl px-3 py-3 hover:bg-sunken"><span className="text-lg leading-snug font-semibold">{t.title}</span><span className="flex flex-wrap gap-x-3 text-sm"><span>{FORUM_CATEGORIES[t.category as 'fen']}</span><span>{t.replies} yanıt</span><span>{ago(t.lastActivityAt)}</span>{t.solved && <span className="inline-flex items-center gap-1 font-semibold"><CheckCircle size={16} weight="fill" />Çözüldü</span>}</span></Link></li>)}</ul> : <p className="mb-6 max-w-[34ch] text-muted">Henüz konu yok. Takıldığın soruyla ilk konuyu sen açabilirsin.</p>}
+          {data.threads.length ? <ul className="-mx-3">{data.threads.map((t) => <li key={t.id}><Link href={`/forum/${t.id}`} className="block rounded-2xl px-3 py-3 hover:bg-sunken"><span className="text-lg leading-snug font-semibold">{t.title}</span><span className="flex flex-wrap gap-x-3 text-sm"><span>{FORUM_CATEGORIES[t.category as 'fen']}</span><span>{t.replies} yanıt</span><span suppressHydrationWarning>{ago(t.lastActivityAt)}</span>{t.solved && <span className="inline-flex items-center gap-1 font-semibold"><CheckCircle size={16} weight="fill" />Çözüldü</span>}</span></Link></li>)}</ul> : <p className="mb-6 max-w-[34ch] text-muted">Henüz konu yok. Takıldığın soruyla ilk konuyu sen açabilirsin.</p>}
           <LinkButton href="/forum" className="mt-4">Foruma git</LinkButton></div>
         <div className="py-2 lg:py-9"><h2 className="mb-4">Resmî kaynaklar</h2><ul className="-mx-3">{OFFICIAL_LINKS.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" className="group flex items-start justify-between gap-4 rounded-2xl px-3 py-3 hover:bg-sunken"><span><span className="font-semibold">{l.title}</span><span className="block text-sm text-muted">{l.org} sitesinde açılır</span></span><ArrowUpRight size={20} className="mt-1 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></a></li>)}</ul></div>
       </section>}
+
+      <section className="grid items-start gap-8 rounded-[1.75rem] bg-surface p-6 shadow-lift sm:p-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16 lg:p-14">
+        <div className="grid gap-5"><h2 className="text-[clamp(2.2rem,4.6vw,3.75rem)] leading-[1.04] tracking-[-0.045em]">BiSoru nedir?</h2><p className="max-w-[42ch] text-lg text-muted">{INTRO}</p></div>
+        <div>{FAQ.map(([q, a]) => <details key={q} className="group border-b border-line last:border-0"><summary className="flex min-h-16 list-none items-center justify-between gap-5 py-4 hover:text-link [&::-webkit-details-marker]:hidden"><h3 className="text-xl font-medium tracking-[-0.02em]">{q}</h3><Plus aria-hidden size={22} className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-45" /></summary><p className="max-w-[62ch] pr-8 pb-6 text-lg text-muted">{a}</p></details>)}</div>
+      </section>
 
       <section className="night grid justify-items-center gap-9 rounded-[1.75rem] px-6 py-20 text-center sm:py-32"><Satin emboss={0.8} /><h2 className="max-w-[12ch] text-[clamp(2.6rem,7vw,5.5rem)] leading-[1.05] font-[520] tracking-[-0.048em]">İlk soruyu bugün çöz.</h2><div className="flex flex-wrap justify-center gap-3"><LinkButton href="/kayit" className="min-h-13 btn-inci px-7 text-lg">Ücretsiz kayıt ol</LinkButton><LinkButton href="/kutuphane" variant="ghost" className="min-h-13 px-7 text-lg !text-white hover:!bg-white/10">Testlere bak</LinkButton></div></section>
     </div>

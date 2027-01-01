@@ -14,10 +14,13 @@ import { Private } from './shell';
 const safe = (p?: string) => (p && /^\/(?![/\\])/.test(p) ? p : '/coz');
 function useForm<T extends object>(init: T, send: (v: T) => Promise<unknown>) {
   const [v, setV] = useState(init), [error, setError] = useState<ApiError | null>(null), [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // Hatalı alan ekran dışında kalmasın, klavye ve ekran okuyucu doğrudan oraya gitsin.
+  useEffect(() => { if (error) form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus(); }, [error]);
   return {
     v, setV, busy, error, err: (f: string) => error?.field === f && error.message,
-    bind: (k: keyof T) => ({ value: v[k] as string, onChange: (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value })) }),
-    submit: (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setError(null); send(v).catch(setError).finally(() => setBusy(false)); },
+    bind: (k: keyof T) => ({ name: k as string, value: v[k] as string, onChange: (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value })) }),
+    submit: (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); form.current = e.currentTarget; setBusy(true); setError(null); send(v).catch(setError).finally(() => setBusy(false)); },
   };
 }
 const Frame = ({ title, children }: { title: string; children: ReactNode }) => <div className="rise mx-auto grid max-w-md gap-7 rounded-[1.5rem] bg-surface p-5 shadow-lift sm:mt-6 sm:p-10"><h1>{title}</h1>{children}</div>;
@@ -34,7 +37,7 @@ export function Register({ next }: { next?: string }) {
   const known = ['name', 'username', 'email', 'password', 'consent'];
   return <Frame title="Kayıt ol"><form onSubmit={f.submit} className="grid gap-5" noValidate>
     <Field label="Adın" error={f.err('name')}>{(p) => <input {...p} {...f.bind('name')} autoComplete="name" maxLength={60} />}</Field>
-    <Field label="Kullanıcı adı" error={f.err('username')} hint="Forumda bu ad görünür. Gerçek adını kullanman gerekmez.">{(p) => <input {...p} {...f.bind('username')} autoComplete="username" autoCapitalize="none" maxLength={20} />}</Field>
+    <Field label="Kullanıcı adı" error={f.err('username')} hint="Forumda bu ad görünür. Gerçek adını kullanman gerekmez.">{(p) => <input {...p} {...f.bind('username')} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} />}</Field>
     <Field label="E-posta" error={f.err('email')}>{(p) => <input {...p} {...f.bind('email')} type="email" autoComplete="email" />}</Field>
     <Field label="Şifre" error={f.err('password')} hint="En az 10 karakter.">{(p) => <input {...p} {...f.bind('password')} type="password" autoComplete="new-password" />}</Field>
     <Field label="Hazırlandığın sınav">{(p) => <Select {...p} {...f.bind('examType')} options={EXAMS} />}</Field>
@@ -59,7 +62,7 @@ export function Verify() {
   const { me } = useMe();
   const ran = useRef(false);
   useEffect(() => { if (ran.current) return; ran.current = true; api('POST', '/auth/verify', { token: takeToken() }).then(async () => { const { user } = await api<{ user: Me | null }>('GET', '/auth/me'); if (user) await updateMe(user); setState('ok'); }).catch((e) => setState(e.message)); }, []);
-  return <Frame title="E-posta doğrulama">{state === 'wait' ? <p role="status">Doğrulanıyor</p> : state === 'ok' ? <><p>E-posta adresin doğrulandı.</p><LinkButton href={me ? '/coz' : '/giris'} className="justify-self-start">Devam et</LinkButton></> : <><p role="alert">{state}</p><LinkButton href="/ayarlar" className="justify-self-start">Yeni bağlantı iste</LinkButton></>}</Frame>;
+  return <Frame title="E-posta doğrulama">{state === 'wait' ? <p role="status">Doğrulanıyor…</p> : state === 'ok' ? <><p>E-posta adresin doğrulandı.</p><LinkButton href={me ? '/coz' : '/giris'} className="justify-self-start">Devam et</LinkButton></> : <><p role="alert">{state}</p><LinkButton href="/ayarlar" className="justify-self-start">Yeni bağlantı iste</LinkButton></>}</Frame>;
 }
 
 export const Settings = () => <Private reason="Ayarlar hesabına özeldir."><SettingsForm /></Private>;

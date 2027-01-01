@@ -1,16 +1,25 @@
 'use client';
 import { useState } from 'react';
-import { CaretDown, MagnifyingGlassPlus, Plus, Trash } from '@phosphor-icons/react';
+import { CheckCircle, CaretDown, MagnifyingGlassPlus, Plus, Trash } from '@phosphor-icons/react';
 import {
   bySubject,
   lessonKinds,
   exampleLesson,
   controls,
   type LessonKind,
+  scenes,
+  sceneNames,
+  sceneHelp,
+  type Scene,
   chooseFigure,
   drawFigure,
   figureAlt,
   figureHeight,
+  type Theme,
+  alternatives,
+  themeFor,
+  illustration,
+  quantitativeTheme,
   figureNames,
   figureWidth,
   type Figure,
@@ -89,7 +98,10 @@ export function QuestionFigure({ figure }: { figure: Figure }) {
         <MagnifyingGlassPlus aria-hidden className="absolute right-2 top-2 text-slate-500 group-hover:text-blue-700" size={17} />
       </button>
       {open && (
-        <Dialog title={figureNames[figure.kind]} onClose={() => set(false)}>
+        <Dialog
+          title={figure.kind === 'illustration' ? alternatives(figure.theme)[figure.variant] : figureNames[figure.kind]}
+          onClose={() => set(false)}
+        >
           <Drawing figure={figure} />
           <p className="mt-3 text-sm text-muted">{figureAlt(figure)}</p>
         </Dialog>
@@ -136,7 +148,102 @@ export function FigureSelect({
     </select>
   );
 }
+export function SceneChoices({ active, select }: { active?: Scene; select: (scene: Scene) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {scenes.map((scene) => (
+        <button
+          type="button"
+          key={scene}
+          aria-pressed={active === scene}
+          aria-label={sceneNames[scene]}
+          title={sceneHelp[scene]}
+          onClick={() => select(scene)}
+          className={cx(
+            'group relative grid min-w-0 gap-1.5 overflow-hidden rounded-xl border p-1.5 text-center transition-colors',
+            active === scene ? 'border-link bg-tint text-link ring-1 ring-link' : 'border-line bg-surface hover:border-link',
+          )}
+        >
+          <span className="block overflow-hidden rounded-lg bg-white">
+            <Drawing figure={{ kind: 'triangle', a: 6, b: 8, scene }} />
+          </span>
+          <span className="pb-0.5 text-xs font-semibold">{sceneNames[scene]}</span>
+          {active === scene && (
+            <CheckCircle weight="fill" size={17} className="absolute right-1 top-1 rounded-full bg-white text-link" />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function TopicChoices({
+  topic,
+  theme,
+  active,
+  select,
+  copy = '',
+  seed = 102,
+}: {
+  topic: string;
+  theme: Theme;
+  active: number;
+  select: (n: number) => void;
+  copy?: string;
+  seed?: number;
+}) {
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold">
+          {theme === 'custom' ? 'Genel metin düzenleri' : quantitativeTheme(theme) ? 'Konu çizimleri' : 'Metin düzenleri'} · 6 seçenek
+        </span>
+        <button
+          type="button"
+          aria-pressed={active === -1}
+          className={cx(
+            'rounded-full border px-3 py-1 text-xs font-semibold',
+            active === -1 ? 'bg-tint text-link border-link' : 'border-line',
+          )}
+          onClick={() => select(-1)}
+        >
+          Karışık
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {alternatives(theme).map((label, i) => (
+          <button
+            type="button"
+            key={i}
+            aria-label={label}
+            aria-pressed={active === i}
+            className={cx(
+              'min-w-0 rounded-xl border p-1.5 transition-colors hover:border-link',
+              active === i ? 'border-link bg-tint text-link ring-1 ring-link' : 'border-line bg-surface',
+            )}
+            onClick={() => select(i)}
+          >
+            <Drawing figure={illustration(theme, i, seed, topic, copy)} />
+            <span className="block py-1 text-xs font-semibold">{label}</span>
+          </button>
+        ))}
+      </div>
+      {active >= 0 && (
+        <div className="mx-auto w-full max-w-sm">
+          <Drawing figure={illustration(theme, active, seed, topic, copy)} />
+        </div>
+      )}
+      <p className="text-xs leading-relaxed text-muted">
+        {active === -1 ? 'Yeni sorularda altı düzen sırayla kullanılır. ' : 'Yeni sorular seçtiğin düzenle hazırlanır. '}
+        {quantitativeTheme(theme) ? 'Değerler, şıklar ve çözüm çizime göre hesaplanır.' : 'Soru metni üretildiğinde görsele yerleşir.'}
+      </p>
+    </div>
+  );
+}
 export function FigureSettings({
+  layout,
+  onLayout,
+  scene,
+  onScene,
   mode,
   set,
   topic,
@@ -148,8 +255,13 @@ export function FigureSettings({
   topic: string;
   subject: string;
   english: boolean;
+  layout: number;
+  onLayout: (n: number) => void;
+  scene?: Scene;
+  onScene: (scene?: Scene) => void;
 }) {
   const k = chooseFigure(mode, topic, subject);
+  const gallery = (mode === 'auto' || mode === 'visual') && k !== 'triangle';
   return (
     <section className="grid min-w-0 gap-3 rounded-2xl border border-line bg-sunken/50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -158,6 +270,19 @@ export function FigureSettings({
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-medium text-muted">{subject} için</span>
+        {(subject === 'Geometri' || subject === 'Matematik') && (
+          <button
+            type="button"
+            aria-pressed={k === 'triangle'}
+            className={cx(
+              'rounded-full border px-3 py-1.5 text-xs font-semibold',
+              k === 'triangle' ? 'border-link bg-tint text-link' : 'border-line bg-surface hover:border-link',
+            )}
+            onClick={() => set('triangle')}
+          >
+            Dik üçgen · 6 çizim
+          </button>
+        )}
         {bySubject[subject]?.map((type) => (
           <button
             type="button"
@@ -173,7 +298,29 @@ export function FigureSettings({
           </button>
         ))}
       </div>
-      {k && (
+      {k === 'triangle' && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold">Çizim seç</span>
+            <button
+              type="button"
+              aria-pressed={!scene}
+              onClick={() => onScene(undefined)}
+              className={cx('rounded-full px-3 py-1 text-xs font-semibold', !scene ? 'bg-tint text-link' : 'bg-surface text-muted')}
+            >
+              Karışık
+            </button>
+          </div>
+          <SceneChoices active={scene} select={(s) => onScene(s === scene ? undefined : s)} />
+          <p className="text-xs leading-relaxed text-muted">
+            {scene
+              ? sceneHelp[scene] + ' · Her soru bu çizimle hazırlanır.'
+              : 'Her soruda çizim türü değişir. Ölçüler, şıklar ve çözüm birlikte oluşturulur.'}
+          </p>
+        </div>
+      )}
+      {gallery && <TopicChoices topic={topic} theme={themeFor(subject, topic)} active={layout} select={onLayout} />}
+      {!gallery && k && k !== 'triangle' && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="w-60 max-w-full rounded-xl border border-line bg-white p-1">
             <Drawing figure={examples[k]} />
@@ -181,13 +328,12 @@ export function FigureSettings({
           <div className="min-w-36 flex-1">
             <p className="text-sm font-semibold">{figureNames[k]} örneği</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              {mode === 'auto' ? 'Her üç sorunun ilki görselli hazırlanır.' : 'Bu seçimde tüm yeni sorular görselli hazırlanır.'} Çizim
-              PDF’ye de eklenir.
+              Bu seçimde tüm yeni sorular görselli hazırlanır. Çizim PDF’ye de eklenir.
             </p>
           </div>
         </div>
       )}
-      {!k && (
+      {!gallery && !k && (
         <p className="text-xs text-muted">
           {mode === 'text'
             ? 'Yeni sorular metin olarak hazırlanır.'
@@ -205,12 +351,12 @@ export function FigureEditor({ figure: f, set }: { figure?: Figure; set: (f: Fig
     <select
       aria-label="Çizim türü"
       className="min-h-10 rounded-lg border border-line bg-surface pr-8 pl-2 text-sm"
-      value={f?.kind ?? ''}
+      value={f?.kind === 'illustration' ? '' : (f?.kind ?? '')}
       onChange={(e) => change(e.target.value as FigureKind)}
     >
-      {!f && (
+      {(!f || f.kind === 'illustration') && (
         <option disabled value="">
-          Görsel ekle
+          {f?.kind === 'illustration' ? alternatives(f.theme)[f.variant] : 'Görsel ekle'}
         </option>
       )}
       {kinds.map((k) => (
@@ -250,6 +396,15 @@ export function FigureEditor({ figure: f, set }: { figure?: Figure; set: (f: Fig
         <div className="mt-4 grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {choose}
+            {f.kind === 'illustration' && f.copy && (
+              <textarea
+                aria-label="Görsel metni"
+                className={field}
+                maxLength={214}
+                value={f.copy}
+                onChange={(e) => set({ ...f, copy: e.target.value })}
+              />
+            )}
             <button type="button" className="inline-flex items-center gap-1 text-sm text-bad-ink" onClick={() => set(undefined)}>
               <Trash />
               Görseli kaldır
@@ -345,8 +500,28 @@ export function FigureEditor({ figure: f, set }: { figure?: Figure; set: (f: Fig
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {f.kind === 'triangle' && (
               <>
-                {number('AB (cm)', 'a', f.a, 160)}
-                {number('BC (cm)', 'b', f.b, 160)}
+                {number(
+                  !f.scene || f.scene === 'classic'
+                    ? 'AB (cm)'
+                    : f.scene === 'ladder' || f.scene === 'sail'
+                      ? 'Taban (m)'
+                      : 'Yükseklik (m)',
+                  'a',
+                  f.a,
+                  160,
+                )}
+                {number(
+                  !f.scene || f.scene === 'classic'
+                    ? 'BC (cm)'
+                    : f.scene === 'ladder' || f.scene === 'sail'
+                      ? 'Yükseklik (m)'
+                      : f.scene === 'roof'
+                        ? 'Yarım taban (m)'
+                        : 'Yatay uzaklık (m)',
+                  'b',
+                  f.b,
+                  160,
+                )}
               </>
             )}
             {f.kind === 'balance' && (

@@ -152,7 +152,7 @@ export function ApiManager() {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-semibold text-blue-100">
             <Cpu size={21} weight="duotone" />
-            {config.keyId ? 'OpenAI' : 'Yerel model'}
+            {config.keyId ? 'OpenAI' : 'Colab'}
             <span className={cx('ml-2 size-2 rounded-full', ready ? 'bg-emerald-300' : 'bg-amber-300')} />
             {!ready ? 'Ayar gerekli' : config.keyId ? 'Seçili' : data.localRef ? 'Çalışıyor' : 'Hazır'}
           </div>
@@ -386,7 +386,7 @@ function Credentials({ data, open }: { data: Dashboard; open: (m: Modal) => void
           <Key size={40} weight="duotone" className="text-link" />
           <h2>Henüz anahtar eklenmedi</h2>
           <p className="max-w-md text-sm text-muted">
-            OpenAI kullanmak için bir proje anahtarı ekle. Yerel model anahtar gerektirmez.
+            OpenAI kullanmak için bir proje anahtarı ekle. Colab anahtar gerektirmez.
           </p>
           <Button variant="secondary" onClick={() => open({ type: 'add' })}>
             İlk anahtarı ekle
@@ -447,7 +447,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
   const [provider, setProvider] = useState((modal.type === 'model' && modal.key) || data.config.keyId ? 'openai' : 'local');
   const [keyId, setKey] = useState((modal.type === 'model' && modal.key) || data.config.keyId || data.keys[0]?.id || '');
   const [model, setModel] = useState(data.config.keyId ? data.config.model : 'gpt-4.1-mini');
-  const localModels = data.localModels ?? (data.installed ? ['Qwen3.5-4B'] : []);
+  const localModels = data.localModels ?? (data.installed ? ['Qwen3.5-9B'] : []);
   const [local, setLocal] = useState(localModels.includes(data.config.model) ? data.config.model : (localModels.at(-1) ?? ''));
   const [options, setOptions] = useState<string[]>([]);
   const [listing, setListing] = useState(false);
@@ -530,7 +530,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
               <b className="break-all">{modal.key.name}</b> BiSoru’dan kaldırılacak. OpenAI hesabındaki anahtar geçerli kalır.
             </p>
             {modal.key.id === data.config.keyId && (
-              <p className="rounded-2xl bg-sunken p-4 text-sm">Bu anahtar etkin. Yeni istekler yerel modele yönlendirilecek.</p>
+              <p className="rounded-2xl bg-sunken p-4 text-sm">Bu anahtar etkin. Yeni istekler Colab’a yönlendirilecek.</p>
             )}
           </>
         )}
@@ -543,7 +543,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
               {(p) => (
                 <Select
                   {...p}
-                  options={{ local: 'Yerel model', openai: 'OpenAI' }}
+                  options={{ local: 'Colab', openai: 'OpenAI' }}
                   value={provider}
                   onChange={(e) => {
                     setProvider(e.target.value);
@@ -554,7 +554,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
             </Field>
             {provider === 'local' ? (
               localModels.length ? (
-                <Field label="Yerel model" hint="Modeller bu bilgisayarda çalışır. Değiştirdiğinde yeni model ilk istekte yüklenir.">
+                <Field label="Colab" hint="Görevler Google Colab defterinde dosya ile çalıştırılır.">
                   {(p) => (
                     <Select
                       {...p}
@@ -567,7 +567,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
                   )}
                 </Field>
               ) : (
-                <p className="text-sm text-muted">Kurulu yerel model bulunamadı.</p>
+                <p className="text-sm text-muted">Colab modeli bulunamadı.</p>
               )
             ) : !data.keys.length ? (
               <p className="text-sm text-muted">Önce Anahtarlar bölümünden bir OpenAI anahtarı ekle.</p>
@@ -614,7 +614,7 @@ function Manage({ modal, data, close, done }: { modal: Modal; data: Dashboard; c
                   />
                 ) : (
                   <Button small variant="secondary" busy={listing} onClick={list}>
-                    {listing && <SpinnerGap className="animate-spin" />}Hesaptaki modelleri getir
+                    Hesaptaki modelleri getir
                   </Button>
                 )}
               </>
@@ -703,7 +703,7 @@ function History({ data }: { data: Dashboard }) {
               <time className="text-sm text-muted">{stamp(c.createdAt)}</time>
             </div>
             <p className="text-sm break-words text-muted">
-              {c.model} · {c.keyId ? (data.keys.find((k) => k.id === c.keyId)?.name ?? 'Kaldırılan anahtar') : 'Yerel'} ·{' '}
+              {c.model} · {c.keyId ? (data.keys.find((k) => k.id === c.keyId)?.name ?? 'Kaldırılan anahtar') : 'Colab'} ·{' '}
               {time(c.elapsed)} ·{' '}
               {c.input === null && c.output === null
                 ? 'Token bilgisi yok'

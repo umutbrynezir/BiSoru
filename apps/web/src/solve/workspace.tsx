@@ -40,7 +40,7 @@ export default function Workspace({ id, userId, startPage }: { id: string; userI
     return () => { on = false; void queue.flush(); void task?.destroy(); };
   }, [id, userId, round]);
   if (error) return <main className="mx-auto max-w-lg p-6 pt-24"><LoadError error={error} retry={() => setRound((r) => r + 1)} /><LinkButton href="/coz" variant="ghost" className="mt-4">PDF’lerime dön</LinkButton></main>;
-  if (!data || !pdf) return <main className="flex h-dvh items-center justify-center text-muted" role="status">PDF ve notların açılıyor</main>;
+  if (!data || !pdf) return <main className="flex h-dvh items-center justify-center text-muted" role="status">PDF ve notların açılıyor…</main>;
   return <Desk key={`${id}-${round}`} data={data} setData={setData} pdf={pdf} startPage={startPage} />;
 }
 

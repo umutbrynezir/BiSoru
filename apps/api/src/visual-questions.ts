@@ -3,6 +3,12 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { createLessonItem, lessonSpec } from './lesson-questions.js';
 import {
+  triangleTask,
+  hasTriangle,
+  scenes,
+  sceneIn,
+  themes,
+  type Scene,
   lessonKinds,
   isLesson,
   controls,
@@ -40,6 +46,14 @@ const num = (max: number) => z.number().int().min(1).max(max);
 const chart = { title, labels: z.array(axis).min(3).max(6), values: z.array(z.number().int().min(0).max(10000)).min(3).max(6) };
 export const figureSchema = z
   .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('illustration'),
+      theme: z.enum(themes),
+      variant: z.number().int().min(0).max(5),
+      seed: z.number().int().min(0).max(209),
+      topic: z.string().min(1).max(80),
+      copy: z.string().max(214),
+    }),
     z.strictObject({ kind: z.enum(lessonKinds), values: z.array(z.number().int()).max(4), labels: z.array(short(100)).max(6) }),
     z.strictObject({ kind: z.literal('bars'), ...chart }),
     z.strictObject({ kind: z.literal('line'), ...chart }),
@@ -51,7 +65,7 @@ export const figureSchema = z
         .min(3)
         .max(6),
     }),
-    z.strictObject({ kind: z.literal('triangle'), a: num(160), b: num(160) }),
+    z.strictObject({ kind: z.literal('triangle'), a: num(160), b: num(160), scene: z.enum(scenes).optional() }),
     z.strictObject({ kind: z.literal('balance'), count: num(4), extra: num(99), total: num(999) }),
     z.strictObject({ kind: z.literal('circuit'), r1: num(99), r2: num(99), voltage: num(999) }),
   ])
@@ -83,13 +97,6 @@ const types = {
   balance: ['Tek kutu', 'İki kutu', 'Tüm kutular'],
   circuit: ['Eşdeğer direnç', 'Akım', 'İlk dirençte gerilim'],
 };
-const triples = [
-  [3, 4, 5],
-  [5, 12, 13],
-  [8, 15, 17],
-  [7, 24, 25],
-  [20, 21, 29],
-];
 
 // Model hedefi ve sayısal parametreleri seçer. Çizim, anahtar ve çözüm aynı değerlerden türetilir.
 export function numericFigure(kind: keyof typeof types, target: string, n: number, k: number, count: number): PracticeItem {
@@ -123,21 +130,7 @@ export function numericFigure(kind: keyof typeof types, target: string, n: numbe
       (times > 1 ? ' İstenen kütle ' + times + ' × ' + k + ' = ' + result + ' gramdır.' : '');
     wrong = [k, total - extra, k + extra, total, result + boxes];
   } else if (kind === 'triangle') {
-    const [a, b, c] = triples[(n - 1) % triples.length].map((v) => v * (1 + ((k - 1) % 6)));
-    figure = { kind, a, b };
-    const area = (a * b) / 2,
-      perimeter = a + b + c;
-    const p = 'Pisagor bağıntısıyla |AC|² = ' + a + '² + ' + b + '² = ' + c * c + ', yani |AC| = ' + c + ' cm.';
-    const areaQ = target === 'Alan',
-      perim = target === 'Çevre';
-    question =
-      'Şekildeki ABC dik üçgeninin ' +
-      (areaQ ? 'alanı kaç cm²’dir?' : perim ? 'çevresi kaç cm’dir?' : 'AC kenarının uzunluğu kaç cm’dir?');
-    result = areaQ ? area : perim ? perimeter : c;
-    solution = areaQ
-      ? 'Dik kenarlar taban ve yüksekliktir. Alan = ' + a + ' × ' + b + ' / 2 = ' + area + ' cm².'
-      : p + (perim ? ' Çevre = ' + a + ' + ' + b + ' + ' + c + ' = ' + perimeter + ' cm.' : '');
-    wrong = areaQ ? [a * b, area + a, area - b, (a * b) / 4] : [a + b, c, perimeter, result + a, result - b];
+    return triangleTask('classic', n, k, randomInt(count), count, target);
   } else {
     const r1 = n + 1,
       r2 = 2 + k,
@@ -296,6 +289,7 @@ export async function generateFigures(
     prompt: string;
     image?: string;
     previous?: Figure[];
+    scene?: Scene;
     english?: boolean;
     topic: string;
   },
@@ -400,7 +394,7 @@ export async function generateFigures(
     try {
       const result = z.object({ items: z.array(z.unknown()).length(count) }).parse(JSON.parse(raw));
       const seen = new Set(opts.previous?.map((f) => JSON.stringify(f)));
-      return result.items.map((value) => {
+      return result.items.map((value, position) => {
         let item: PracticeItem;
         if (isLesson(kind)) {
           item = createLessonItem(kind, value, lesson!.pool, choices, seen);
@@ -408,9 +402,15 @@ export async function generateFigures(
           const { target, n, k } = z
             .object({ target: z.enum(types[kind] as [string, ...string[]]), n: numParam, k: numParam })
             .parse(value);
-          item = numericFigure(kind, target, n, k, choices);
+          const order = (opts.previous?.filter((f) => f.kind === 'triangle').length ?? 0) + position;
+          const scene = opts.scene ?? sceneIn(opts.topic) ?? scenes[order % scenes.length];
+          const build = (x: number, y: number) =>
+            kind === 'triangle'
+              ? triangleTask(scene, x, y, randomInt(choices), choices, target)
+              : numericFigure(kind, target, x, y, choices);
+          item = build(n, k);
           for (let i = 0; i < 90 && seen.has(JSON.stringify(item.figure)); i++)
-            item = numericFigure(kind, target, 1 + ((n + i) % 9), 1 + ((k + Math.floor(i / 9)) % 9), choices);
+            item = build(1 + ((n + i) % 9), 1 + ((k + Math.floor(i / 9)) % 9));
         } else if (bank) {
           const labels = z.object({ labels: z.array(z.string()).length(4) }).parse(value).labels;
           const unique = [...new Set([...labels, ...bank.rows.map((r) => r[0])])];
@@ -468,6 +468,14 @@ export async function generateFigures(
               }
             }
           } while (++i < 40 && seen.has(JSON.stringify(item.figure)));
+        } else if (
+          kind === 'table' &&
+          !opts.english &&
+          typeof (value as { title?: unknown })?.title === 'string' &&
+          hasTriangle((value as { title: string }).title)
+        ) {
+          const i = seen.size;
+          item = triangleTask(scenes[i % scenes.length], randomInt(1, 6), randomInt(1, 7), randomInt(choices), choices);
         } else item = kind === 'table' ? readTable(value, choices, !!opts.english) : makeChart(value, kind, choices);
         const key = JSON.stringify(item.figure);
         if (seen.has(key)) throw Error();

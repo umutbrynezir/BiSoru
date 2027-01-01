@@ -316,23 +316,17 @@ test('AI: oturum, kişisel soru erişimi, ipucu ve alıştırma denetimi', async
   } finally { model.generate = original; }
 });
 
-test('anahtar günlüğü başarılı yerel isteğin içeriğini ve anahtarı kaydetmez', async t => {
-  const { LocalModel } = await import('../dist/local-model.service.js');
-  const records = [];
-  const local = new LocalModel({ audit: async (...fields) => { records.push(fields); } });
-  t.mock.method(local, 'installed', () => true);
-  t.mock.method(local, 'start', async () => {
-    local.keyRef = 'Yerel · test';
-    local.token = 'ornek-gizli-deger';
-  });
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: 'deneme yanıtı' } }] }));
-  try {
-    await local.generate({ messages: [{ role: 'user', content: 'deneme sorusu' }] }, new AbortController().signal, 'test-user', 'solve');
-    assert.equal(records.length, 1);
-    assert.deepEqual(records[0].slice(0, 3), ['test-user', 'api.basarili', 'Yerel · test']);
-    assert.match(records[0][3], /^Soru çözümü · \d+ ms$/);
-    assert.doesNotMatch(JSON.stringify(records), /ornek-gizli-deger|deneme sorusu|deneme yanıtı/);
-  } finally { local.onModuleDestroy(); }
+test('Colab görevi oturumla sınırlıdır ve içerik günlüğe yazılmaz',async()=>{
+const {LocalModel}=await import('../dist/local-model.service.js');
+const {pending,finish}=await import('../dist/colab.js');
+const records=[];const model=new LocalModel({audit:async(...args)=>records.push(args)});
+const result=model.generate({messages:[{role:'user',content:'gizli soru'}]},new AbortController().signal,'one','solve');
+const {id}=pending('one');
+assert.ok(id);assert.equal(pending('two',id).id,null);
+const reply={id,content:'yanıt verildi',prompt_tokens:5,completion_tokens:6};
+assert.throws(()=>finish('two',reply));finish('one',reply);
+assert.equal(await result,reply.content);assert.equal(pending('one').id,null);
+assert.equal(records[0][1],'api.basarili');assert.doesNotMatch(JSON.stringify(records),/gizli soru|yanıt verildi/);
 });
 
 test('API merkezi anahtarları korur, modeli değiştirir ve istekleri sayar', async t => {
@@ -758,4 +752,30 @@ test('Kaynaklar yalnız sabit alanlardan getirilir ve geçerli önbellek yeniden
  assert.equal(first.length,36);
  assert.equal((await sources('Kimya','Atom')).length,36);
  assert.equal(requests.length,4);
+});
+
+test('Dik üçgen konusuna altı çizim ve her şekle uygun çözüm üretilir', async()=>{
+ const {scenes,triangleTask,chooseFigure,drawFigure}=await import('@bisoru/core');
+ const {generateFigures,figureSchema}=await import('../dist/visual-questions.js');
+ for(const mode of ['auto','table','visual']){
+   for(const t of ['TYT Matematik: Dik Üçgen Problemleri','DİK ÜÇGEN','dik ucgen','pisagor'])assert.equal(chooseFigure(mode,t,'Matematik'),'triangle');
+ }
+ assert.equal(chooseFigure('text','Dik üçgen'),undefined);
+ for(const scene of scenes)for(const count of [4,5])for(let i=1;i<=5;i++)for(let j=1;j<=6;j++){
+  const q=triangleTask(scene,i,j,count-1,count);
+  const f=figureSchema.parse(q.figure);
+  const expected=scene==='ladder'?f.b:scene==='sail'?f.a*f.b/2:Math.round(Math.hypot(f.a,f.b))*(scene==='roof'?2:1);
+  assert.equal(Number(q.choices[count-1]),expected);
+  assert.equal(new Set(q.choices).size,count);
+  assert.doesNotMatch(JSON.stringify(drawFigure(f)),/NaN|Infinity/);
+ }
+ const ai={generate:async()=>JSON.stringify({items:Array(3).fill({target:'Hipotenüs',n:1,k:1})})};
+ const previous=[];
+ for(let i=0;i<2;i++){
+ const items=await generateFigures(ai,{},new AbortController().signal,'test','quiz',{kind:'triangle',topic:'Dik üçgen',prompt:'Dik üçgen',count:3,choices:5,previous});
+ previous.push(...items.map(q=>q.figure));
+ }
+ assert.deepEqual(previous.map(f=>f.scene??'classic'),scenes);
+ const [badTable]=await generateFigures({generate:async()=>JSON.stringify({items:[{title:'TYT Matematik: Dik Üçgen Problemleri'}]})},{},new AbortController().signal,'test','quiz',{kind:'table',topic:'Problemler',prompt:'Problemler',count:1,choices:5});
+ assert.equal(badTable.figure.kind,'triangle');
 });

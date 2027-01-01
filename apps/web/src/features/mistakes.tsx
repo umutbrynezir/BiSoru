@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowSquareOut, NotePencil } from '@phosphor-icons/react';
 import { CHOICES, REVIEW_INTERVALS, type Choice } from '@bisoru/core';
@@ -18,7 +19,14 @@ function Help({ m }: { m: Mistake }) {
     context={`${m.subject} · ${m.topic ?? 'Soru'} · ${m.number}. soru · ${m.lastChoice ? 'Seçimim ' + m.lastChoice : 'Boş bıraktım'}`} />;
 }
 function Notebook() {
-  const [learned, setLearned] = useState(false), [subject, setSubject] = useState(''), [topic, setTopic] = useState('');
+  const params = useSearchParams();
+  const learned = params.get('durum') === 'ogrenilen', subject = params.get('ders') ?? '', topic = params.get('konu') ?? '';
+  // Filtreler adreste durur: yenileyince veya soruya gidip dönünce kaybolmaz.
+  const filter = (next: { durum?: string; ders?: string; konu?: string }) => {
+    const q = new URLSearchParams(Object.entries(next).filter(([, v]) => v)).toString();
+    window.history.replaceState(null, '', `/yanlislar${q && `?${q}`}`);
+  };
+  const durum = learned ? 'ogrenilen' : '';
   const { data, error, mutate } = useApi<{ items: Mistake[] }>(`/mistakes${learned ? '?learned=1' : ''}`);
   const [note, setNote] = useState<Mistake | null>(null);
   const [test, setTest] = useState<Mistake[] | null>(null);
@@ -41,9 +49,9 @@ function Notebook() {
   return (
     <div className="grid gap-6">
       <Banner art="yanlislar" title="Yanlış defteri" text={<>Doğru bildiğin soru {REVIEW_INTERVALS.slice(1).join(', ')} gün aralıklarla yeniden gelir. Son tekrarı da bilirsen öğrenildi sayılır.</>} />
-      <div className="flex flex-wrap gap-3"><div className="flex rounded-full bg-sunken p-1">{([[false, 'Çalışılacak'], [true, 'Öğrenilen']] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={learned === v} onClick={() => { setLearned(v); setSubject(''); setTopic(''); }} className={cx('min-h-9 rounded-full px-4 text-sm font-semibold', learned === v ? 'bg-surface text-link shadow-sm' : 'text-muted')}>{l}</button>)}</div>
-        {subjects.length > 1 && <Select aria-label="Ders" className="!w-auto" value={subject} onChange={(e) => { setSubject(e.target.value); setTopic(''); }} options={subjects} empty="Bütün dersler" />}
-        {topics.length > 1 && <Select aria-label="Konu" className="!w-auto max-w-56" value={topic} onChange={(e) => setTopic(e.target.value)} options={topics} empty="Bütün konular" />}</div>
+      <div className="flex flex-wrap gap-3"><div className="flex rounded-full bg-sunken p-1">{([[false, 'Çalışılacak'], [true, 'Öğrenilen']] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={learned === v} onClick={() => { filter({ durum: v ? 'ogrenilen' : '' }); }} className={cx('min-h-9 rounded-full px-4 text-sm font-semibold', learned === v ? 'bg-surface text-link shadow-sm' : 'text-muted')}>{l}</button>)}</div>
+        {subjects.length > 1 && <Select aria-label="Ders" className="!w-auto" value={subject} onChange={(e) => { filter({ durum, ders: e.target.value }); }} options={subjects} empty="Bütün dersler" />}
+        {topics.length > 1 && <Select aria-label="Konu" className="!w-auto max-w-56" value={topic} onChange={(e) => filter({ durum, ders: subject, konu: e.target.value })} options={topics} empty="Bütün konular" />}</div>
       {error ? <LoadError error={error} retry={() => mutate()} /> : !data ? <Skeleton /> : !list.length ? <Empty title={learned ? 'Henüz öğrenildi işaretlediğin soru yok' : 'Defterin boş'}>{!learned && <><p>Cevap anahtarı olan bir testi bitirdiğinde yanlışların buraya eklenir.</p><LinkButton href="/kutuphane" variant="secondary">Bir test seç</LinkButton></>}</Empty> : <>
         {!learned && <div className="flex flex-wrap items-center gap-3"><Button disabled={!due.length} onClick={() => setTest(due)}>{due.length ? `Bugünün ${due.length} tekrarını çöz` : 'Bugünlük tekrar bitti'}</Button><Button variant="secondary" onClick={() => setTest([...list].sort(() => Math.random() - 0.5))}>{list.length} sorudan karışık test</Button></div>}
         {!learned && repeated.length > 0 && <p className="text-muted">{repeated.length} soruyu birden çok kez yanlış yaptın. En sık: {[...repeated].sort((a, b) => b.wrongCount - a.wrongCount).slice(0, 3).map((m) => `${m.topic ?? m.subject} (${m.wrongCount} kez)`).join(', ')}.</p>}

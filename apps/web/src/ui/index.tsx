@@ -19,7 +19,7 @@ const button = (variant: keyof typeof VARIANT, small?: boolean) =>
 
 type BtnProps = ComponentProps<'button'> & { variant?: keyof typeof VARIANT; small?: boolean; busy?: boolean };
 export const Button = ({ variant = 'primary', small, busy, className, disabled, children, ...p }: BtnProps) => (
-  <button type="button" {...p} disabled={disabled || busy} aria-busy={busy || undefined} className={cx(button(variant, small), className)}>{children}</button>
+  <button type="button" {...p} disabled={disabled || busy} aria-busy={busy || undefined} className={cx(button(variant, small), className)}>{busy && <span aria-hidden className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" />}{children}</button>
 );
 export const LinkButton = ({ variant = 'primary', small, className, ...p }: ComponentProps<typeof Link> & { variant?: keyof typeof VARIANT; small?: boolean }) => (
   <Link {...p} className={cx(button(variant, small), className)} />
@@ -56,7 +56,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className={cx('m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[1.75rem] bg-surface text-ink shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')}>
+      className={cx('m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-[1.75rem] bg-surface text-ink shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')}>
       <div className="p-6 sm:p-8">
         <div className="mb-4 flex items-start justify-between gap-4"><h2 id={id}>{title}</h2><IconButton label="Kapat" onClick={onClose} className="-mt-2 -mr-2"><X size={20} /></IconButton></div>
         {children}
@@ -125,7 +125,7 @@ export const Avatar = ({ user, size = 36 }: { user: { username: string; avatar: 
   : <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full bg-tint font-bold text-link" style={{ width: size, height: size, fontSize: size * 0.42 }}>{user.username[0].toLocaleUpperCase('tr')}</span>;
 
 export const Logo = () => (
-  <span className="inline-flex items-center gap-2 font-logo text-[1.35rem] font-bold tracking-tight">
+  <span translate="no" className="inline-flex items-center gap-2 font-logo text-[1.35rem] font-bold tracking-tight">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden><circle cx="13" cy="13" r="11.75" fill="none" stroke="var(--link)" strokeWidth="2.5" /><circle cx="13" cy="13" r="7.5" fill="var(--primary)" /></svg>BiSoru
   </span>
 );

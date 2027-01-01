@@ -15,8 +15,25 @@ import {
   ArrowDown,
   ArrowUp,
 } from '@phosphor-icons/react';
-import { FigureSettings, FigureEditor } from './question-figure';
-import { EXAMS, hasRole, DIFFICULTIES, SUBJECTS, topics, isLesson, chooseFigure, type Figure, type FigureMode } from '@bisoru/core';
+import { FigureSettings, FigureEditor, SceneChoices, TopicChoices } from './question-figure';
+import {
+  EXAMS,
+  studioSubjects as suggested,
+  illustratedTask,
+  quantitativeTheme,
+  scenes,
+  triangleTask,
+  hasTriangle,
+  type Scene,
+  hasRole,
+  DIFFICULTIES,
+  SUBJECTS,
+  topics,
+  isLesson,
+  chooseFigure,
+  type Figure,
+  type FigureMode,
+} from '@bisoru/core';
 import { api, demoMode, mutate, useApi, useMe } from '@/lib/api';
 import { Button, Check, cx, Field, IconButton, LinkButton, Select, Skeleton, toast } from '@/ui';
 import { Private } from './shell';
@@ -39,20 +56,7 @@ type Evidence = {
   patterns: [string, number][];
   books: { type: string; year: number; page: number; count: number; pages: number; url: string }[];
 };
-const suggested: Record<string, string[]> = {
-  Matematik: ['Denklemler', 'Fonksiyonlar', 'Olasılık', 'Problemler', 'Kümeler'],
-  Geometri: ['Üçgenler', 'Çember', 'Çokgenler'],
-  Türkçe: ['Paragraf', 'Yazım kuralları', 'Noktalama'],
-  Edebiyat: ['Şiir', 'Roman', 'Tiyatro'],
-  Fizik: ['Hareket', 'Kuvvet', 'Elektrik', 'Optik'],
-  Kimya: ['Atom', 'Asitler', 'Karışımlar'],
-  Biyoloji: ['Hücre', 'Kalıtım', 'Ekosistem'],
-  Tarih: ['Osmanlı', 'Kurtuluş Savaşı', 'İlk Çağ'],
-  Coğrafya: ['İklim', 'Nüfus', 'İzohips', 'Yerel saat'],
-  Felsefe: ['Bilgi', 'Ahlak', 'Varlık'],
-  'Din Kültürü': ['İnanç', 'İbadet', 'Ahlak'],
-  'Yabancı Dil': ['Dialogue', 'Reading', 'Vocabulary', 'Grammar'],
-};
+
 const blank = (): Question => ({ question: '', choices: ['', '', '', '', ''], answer: 'A', explanation: '' });
 const letters = 'ABCDE';
 const card = 'rounded-3xl border border-line bg-surface p-5 sm:p-6';
@@ -75,6 +79,8 @@ export const Studio = () => (
 
 function Builder() {
   const [f, set] = useState(start);
+  const [layout, setLayout] = useState(-1);
+  const [scene, setScene] = useState<Scene>();
   const [visual, setVisual] = useState<FigureMode>('auto');
   const [notes, note] = useState('');
   const [count, amount] = useState(3);
@@ -96,6 +102,8 @@ function Builder() {
       if (draft && suggested[draft.f.subject] && Array.isArray(draft.items) && draft.items.length <= 30) {
         set(draft.f);
         setVisual(draft.visual ?? 'auto');
+        if (Number.isInteger(draft.layout) && draft.layout >= -1 && draft.layout < 6) setLayout(draft.layout);
+        if (scenes.includes(draft.scene)) setScene(draft.scene);
         note(draft.notes);
         name(draft.title);
         update(draft.items);
@@ -109,11 +117,11 @@ function Builder() {
     if (draftReady !== draftKey) return;
     try {
       if (saved || !items.length) sessionStorage.removeItem(draftKey);
-      else sessionStorage.setItem(draftKey, JSON.stringify({ f, items, title, notes, visual }));
+      else sessionStorage.setItem(draftKey, JSON.stringify({ f, items, title, notes, visual, layout, scene }));
     } catch {
       /* Tarayıcıda depolama kapalı olabilir. */
     }
-  }, [draftReady, draftKey, saved, f, items, title, notes, visual]);
+  }, [draftReady, draftKey, saved, f, items, title, notes, visual, layout, scene]);
   const status = useApi<{ installed: boolean; cloud: boolean; model: string }>('/ai/status', { revalidateOnFocus: true });
   const ready = !!status.data?.installed;
   const heading = title.trim() || f.exam + ' ' + f.subject + ' · ' + f.topic;
@@ -151,6 +159,18 @@ function Builder() {
     [copy[i], copy[j]] = [copy[j], copy[i]];
     update(copy);
   }
+  const topicHint = (f.subject === 'Matematik' || f.subject === 'Geometri') && hasTriangle(notes) ? f.topic + ' ' + notes : f.topic;
+  const autoKind = chooseFigure('auto', topicHint, f.subject);
+  function replaceGeometry(index: number, selected: Scene) {
+    const others = items.filter((_, i) => i !== index).map((q) => JSON.stringify(q.figure));
+    for (let j = 0; j < 30; j++) {
+      const q = triangleTask(selected, 1 + (j % 5), 2 + ((Math.floor(j / 5) + index) % 6), Math.floor(Math.random() * 5));
+      if (!others.includes(JSON.stringify(q.figure))) {
+        patch(index, { ...q, sources: undefined });
+        return;
+      }
+    }
+  }
   async function generate(index?: number) {
     if (controller.current || !ready) return;
     const stop = new AbortController();
@@ -161,20 +181,8 @@ function Builder() {
     const target = index === undefined ? Math.min(30, current.length + count) : current.length;
     try {
       do {
-        const autoKind = chooseFigure('auto', f.topic, f.subject);
-        const offset = current.length - items.length;
-        const mode =
-          visual === 'auto'
-            ? index !== undefined
-              ? (current[index].figure?.kind ?? 'text')
-              : offset % 3 === 0 && autoKind
-                ? autoKind
-                : 'text'
-            : visual;
-        const size =
-          index !== undefined || !status.data?.cloud
-            ? 1
-            : Math.min(target - current.length, visual === 'auto' && autoKind ? (offset % 3 === 0 ? 1 : 3 - (offset % 3)) : 3);
+        const mode = (visual === 'auto' || visual === 'visual' || visual === 'table') && autoKind === 'triangle' ? 'triangle' : visual;
+        const size = index !== undefined ? 1 : Math.min(3, target - current.length);
         wait(index !== undefined ? index + 1 + '. soru yenileniyor' : current.length + 1 + ' / ' + target + ' · Sorular hazırlanıyor');
         const r = await api<{ items: Question[] }>(
           'POST',
@@ -182,11 +190,18 @@ function Builder() {
           {
             ...f,
             visual: mode,
+            layout: mode === 'auto' || mode === 'visual' ? layout : undefined,
+            scene: mode === 'triangle' ? scene : undefined,
             previousFigures: current.flatMap((q) => (q.figure ? [q.figure] : [])),
             count: size,
             notes,
             cloud: !!status.data?.cloud,
-            previous: current.map((q) => q.question.slice(0, 150)),
+            previous: current.map((q) =>
+              (q.figure?.kind === 'illustration' && q.figure.copy
+                ? q.figure.copy + (/^(Görseldeki sorunun|Choose the correct answer to)/.test(q.question) ? '' : ' ' + q.question)
+                : q.question
+              ).slice(0, 150),
+            ),
           },
           { signal: stop.signal },
         );
@@ -274,6 +289,8 @@ function Builder() {
                   onClick={() => {
                     const subject = exam === 'YDT' ? 'Yabancı Dil' : 'Matematik';
                     setVisual('auto');
+                    setLayout(-1);
+                    setScene(undefined);
                     set({ ...f, exam, subject, topic: suggested[subject][0] });
                   }}
                   className={cx(
@@ -294,6 +311,8 @@ function Builder() {
                     options={subjectList}
                     onChange={(e) => {
                       setVisual('auto');
+                      setLayout(-1);
+                      setScene(undefined);
                       set({ ...f, subject: e.target.value, topic: suggested[e.target.value][0] });
                     }}
                   />
@@ -317,7 +336,12 @@ function Builder() {
                   maxLength={80}
                   placeholder="Örn. Birinci dereceden denklemler"
                   value={f.topic}
-                  onChange={(e) => set({ ...f, topic: e.target.value })}
+                  onChange={(e) => {
+                    set({ ...f, topic: e.target.value });
+                    if (visual !== 'text' && visual !== 'visual') setVisual('auto');
+                    setLayout(-1);
+                    setScene(undefined);
+                  }}
                 />
               )}
             </Field>
@@ -330,7 +354,9 @@ function Builder() {
                     t === f.topic ? 'bg-tint text-link' : 'bg-sunken text-muted',
                   )}
                   onClick={() => {
-                    if (isLesson(visual)) setVisual('auto');
+                    if (visual !== 'text' && visual !== 'visual') setVisual('auto');
+                    setLayout(-1);
+                    setScene(undefined);
                     set({ ...f, topic: t });
                   }}
                 >
@@ -361,19 +387,26 @@ function Builder() {
               </Field>
             </div>
             <FigureSettings
-              mode={visual}
+              layout={layout}
+              onLayout={setLayout}
+              mode={visual === 'table' && autoKind === 'triangle' ? 'auto' : visual}
+              scene={scene}
+              onScene={setScene}
               set={(mode) => {
                 setVisual(mode);
+                setLayout(-1);
+                setScene(undefined);
+                if (mode === 'triangle' && autoKind !== 'triangle') set({ ...f, topic: 'Dik üçgen problemleri' });
                 if (isLesson(mode) && chooseFigure('auto', f.topic, f.subject) !== mode) set({ ...f, topic: topics[mode] });
               }}
               subject={f.subject}
-              topic={f.topic}
+              topic={topicHint}
               english={f.exam === 'YDT'}
             />
             <div>
               <p className="mb-2 text-sm font-semibold">Eklenecek soru sayısı</p>
               <div className="flex gap-1.5">
-                {[1, 3, 5, 10, 20, 30].map((n) => (
+                {[1, 3, 5, 6, 10, 20, 30].map((n) => (
                   <button
                     key={n}
                     onClick={() => amount(n)}
@@ -432,7 +465,7 @@ function Builder() {
             <p className="mb-4 text-sm text-muted">
               {status.data?.cloud
                 ? 'Konu, ek tercihlerin, müfredat kesiti ve önceki soru başlangıçları OpenAI’a gönderilir. Geçersiz yanıtlar için ek istek yapılabilir.'
-                : 'Sorular BiSoru sunucusunda sırayla üretilir.'}{' '}
+                : 'Qwen3.5-9B Google Colab’da çalışır. İstek ve yanıt dosyalarını ekrandaki adımlarla aktar.'}{' '}
               Bilgi sorularında MEB ve TDV kaynakları taranır. Üretim sırasında bu sayfayı açık tut.
             </p>
             {status.data?.installed === false && (
@@ -571,6 +604,46 @@ function Builder() {
               ) : q.edited ? (
                 <p className="mt-2 text-xs text-muted">Soru düzenlendi. Önceki kaynak kontrolü geçerli değil.</p>
               ) : null}
+              {(q.figure?.kind === 'triangle' ||
+                (q.figure?.kind === 'table' && (hasTriangle(q.figure.title) || autoKind === 'triangle'))) && (
+                <details
+                  className="my-3 rounded-2xl border border-line bg-sunken/50 p-3"
+                  open={q.figure.kind === 'table' || undefined}
+                >
+                  <summary className="cursor-pointer text-sm font-semibold text-link">
+                    {q.figure.kind === 'table' ? 'Tabloyu dik üçgen sorusuyla değiştir' : 'Alternatif çizimler · 6 seçenek'}
+                  </summary>
+                  <p className="my-2 text-xs text-muted">Seçtiğin çizim bu sorunun metnini, şıklarını ve çözümünü yeniler.</p>
+                  <SceneChoices
+                    active={q.figure.kind === 'triangle' ? (q.figure.scene ?? 'classic') : undefined}
+                    select={(s) => replaceGeometry(i, s)}
+                  />
+                </details>
+              )}
+              {q.figure?.kind === 'illustration' && (
+                <details className="my-3 rounded-2xl border border-line bg-sunken/50 p-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-link">Alternatif görseller · 6 seçenek</summary>
+                  <p className="my-2 text-xs text-muted">
+                    {quantitativeTheme(q.figure.theme)
+                      ? 'Görsel değişince soru, şıklar ve çözüm yeniden hesaplanır.'
+                      : 'Düzeni değiştirdiğinde soru metni aynı kalır.'}
+                  </p>
+                  <TopicChoices
+                    topic={q.figure.topic}
+                    theme={q.figure.theme}
+                    active={q.figure.variant}
+                    copy={q.figure.copy}
+                    seed={q.figure.seed}
+                    select={(slot) => {
+                      if (q.figure?.kind !== 'illustration') return;
+                      const figure = { ...q.figure, variant: slot === -1 ? (q.figure.variant + 1) % 6 : slot };
+                      if (figure.variant === q.figure.variant) return;
+                      if (quantitativeTheme(figure.theme)) patch(i, illustratedTask(figure, Math.floor(Math.random() * 5)));
+                      else update((old) => old.map((it, j) => (j === i ? { ...it, figure } : it)));
+                    }}
+                  />
+                </details>
+              )}
               <FigureEditor figure={q.figure} set={(figure) => patch(i, { figure })} />
               <div className="my-3 grid gap-2 md:grid-cols-2">
                 {q.choices.map((c, j) => (

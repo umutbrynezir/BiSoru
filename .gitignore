@@ -9,3 +9,4 @@ apps/web/public/pdfjs
 *.tsbuildinfo
 next-env.d.ts
 .ai/
+*.log

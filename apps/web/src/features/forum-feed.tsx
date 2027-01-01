@@ -7,33 +7,17 @@ import {
   Fire, Image as ImageIcon, Lightbulb, MagnifyingGlass, Plus, SlidersHorizontal, SquaresFour, X,
 } from '@phosphor-icons/react';
 import { FORUM_CATEGORIES } from '@bisoru/core';
+import { useSWRConfig } from 'swr';
 import { useApi, useMe } from '@/lib/api';
 import { ago, num } from '@/lib/format';
 import type { ThreadRow } from '@/lib/types';
 import { Button, Check, cx, Dialog, Field, LinkButton, LoadError, Select, Skeleton } from '@/ui';
 import { AuthorName, CategoryName, Follow, isCategory } from './forum-shared';
+import { normalize, scopes, statuses, threadsPath, type Filters } from './forum-query';
 import styles from './forum.module.css';
 
-const statuses = { unanswered: 'Yanıtsız', solved: 'Çözüldü', unsolved: 'Çözüm bekliyor' };
-const scopes = { following: 'Takip ettiklerim', mine: 'Konularım' };
 const sorts = { active: 'Son hareket', new: 'En yeni', top: 'En çok oy alan' };
-type Filters = { category?: string; sort?: string; status?: string; scope?: string; q?: string; page?: string; image?: string };
 type Results = { items: ThreadRow[]; total: number; counts: Record<string, number> };
-function normalize(params: URLSearchParams): Filters {
-  const f: Filters = {};
-  const category = params.get('category'), sort = params.get('sort'), q = params.get('q')?.trim();
-  const status = params.get('status') || (sort === 'unsolved' ? sort : '');
-  const scope = params.get('scope') || (sort === 'following' ? sort : '');
-  const page = Number(params.get('page'));
-  if (category && isCategory(category)) f.category = category;
-  if (sort === 'top' || sort === 'new') f.sort = sort;
-  if (Object.hasOwn(statuses, status)) f.status = status;
-  if (Object.hasOwn(scopes, scope)) f.scope = scope;
-  if (params.get('image') === '1') f.image = '1';
-  if (q) f.q = q.slice(0, 100);
-  if (page > 1 && Number.isInteger(page) && page <= 1000000) f.page = String(page);
-  return f;
-}
 function href(f: Filters) {
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v)).toString();
   return '/forum' + (query ? '?' + query : '');
@@ -77,7 +61,7 @@ function ThreadCard({ t }: { t: ThreadRow }) {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <AuthorName author={t.author} official={t.official} />
         <span aria-hidden>·</span>
-        <time dateTime={t.lastActivityAt} title="Son hareket">{ago(t.lastActivityAt)}</time>
+        <time suppressHydrationWarning dateTime={t.lastActivityAt} title="Son hareket">{ago(t.lastActivityAt)}</time>
       </div>
       <span className="flex items-center gap-4 font-medium tabular-nums">
         <span className="inline-flex items-center gap-1.5"><ArrowFatUp size={17} />{t.score} oy</span>
@@ -116,7 +100,11 @@ const tabs = [
 export function Forum() {
   const params = useSearchParams();
   const f = normalize(params);
-  const { data, error, mutate, isLoading } = useApi<Results>(`/forum/threads?${new URLSearchParams(f)}`, { keepPreviousData: true, refreshInterval: 60000 });
+  const path = threadsPath(params);
+  const { data, error, mutate, isLoading } = useApi<Results>(path, { keepPreviousData: true, refreshInterval: 60000 });
+  // Sunucudan hazır gelen ilk liste yenilenirken soluk gösterilmez.
+  const { fallback } = useSWRConfig();
+  const waiting = isLoading && data !== fallback[path];
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState(f.q ?? '');
   const input = useRef<HTMLInputElement>(null);
@@ -190,10 +178,10 @@ export function Forum() {
         </div>
         {(chips.length > 0 || f.q) && <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           {chips.map(([k, label]) => <button type="button" key={k} aria-label={label + ' filtresini kaldır'} className="inline-flex min-h-8 items-center gap-2 rounded-full bg-tint px-3 font-medium text-link" onClick={() => change({ ...f, [k]: '' })}>{label}<X size={14} /></button>)}
-          {data && !isLoading && <span role="status" className="ml-auto text-muted">{num(data.total)} konu</span>}
+          {data && !waiting && <span role="status" className="ml-auto text-muted">{num(data.total)} konu</span>}
         </div>}
         {error ? <LoadError error={error} retry={() => mutate()} /> : !data ? <Skeleton /> : data.items.length ?
-          <ul className="grid gap-3.5 aria-busy:opacity-60" aria-busy={isLoading}>
+          <ul className="grid gap-3.5 aria-busy:opacity-60" aria-busy={waiting}>
             {data.items.map(t => <ThreadCard key={t.id} t={t} />)}
           </ul> :
           <div className={cx(styles.panel, 'grid justify-items-center gap-3 px-5 py-12 text-center')}>

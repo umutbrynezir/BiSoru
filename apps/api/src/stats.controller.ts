@@ -113,6 +113,16 @@ export class StatsController {
     };
   }
 
+  /** Arama motorlarına verilen adresler: yalnızca yayındaki kaynaklar ve kaldırılmamış konular. */
+  @Get('sitemap')
+  async sitemap() {
+    const [resources, threads] = await Promise.all([
+      this.db.resource.findMany({ where: { visibility: 'PUBLIC' }, orderBy: { createdAt: 'desc' }, take: 20_000, select: { id: true, createdAt: true } }),
+      this.db.thread.findMany({ where: { removedAt: null }, orderBy: { lastActivityAt: 'desc' }, take: 20_000, select: { id: true, lastActivityAt: true } }),
+    ]);
+    return { resources: resources.map((r) => ({ id: r.id, at: r.createdAt })), threads: threads.map((t) => ({ id: t.id, at: t.lastActivityAt })) };
+  }
+
   @Get('users/:username')
   async profile(@Param('username') username: string, @Me() me?: User) {
     const u = await this.db.user.findUnique({ where: { username } });

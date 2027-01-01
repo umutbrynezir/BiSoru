@@ -18,7 +18,7 @@ import styles from './forum.module.css';
 
 const By = ({ a, at, official = false }: { a: Author | null; at: string; official?: boolean }) =>
   <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-    <AuthorName author={a} official={official} detail />· <time dateTime={at}>{ago(at)}</time>
+    <AuthorName author={a} official={official} detail />· <time suppressHydrationWarning dateTime={at}>{ago(at)}</time>
   </span>;
 const Back = () => <Link href="/forum" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-link"><ArrowLeft />Foruma dön</Link>;
 
@@ -125,7 +125,7 @@ function Compose({ initial, userId }: { initial: string; userId: string }) {
     <h1 className="text-3xl font-semibold">Konu aç</h1>
     <Field label="Kategori">{p => <Select {...p} value={category} onChange={e => setCategory(e.target.value)} options={FORUM_CATEGORIES} />}</Field>
     <Field label="Başlık" error={error?.field === 'title' && error.message}>{p =>
-      <input {...p} value={title} onChange={e => setTitle(e.target.value)} maxLength={160} minLength={5} required placeholder="Sorunu tek cümleyle özetle" />}
+      <input {...p} name="title" autoComplete="off" value={title} onChange={e => setTitle(e.target.value)} maxLength={160} minLength={5} required placeholder="Sorunu tek cümleyle özetle" />}
     </Field>
     <Editor body={body} setBody={setBody} error={error?.field === 'body' ? error.message : undefined} />
     {body.trim() && body.length <= 6500 && <AiButton label="AI ile yazımı düzenle" tasks={['draft']} context={body} onUse={setBody} />}

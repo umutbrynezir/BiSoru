@@ -91,9 +91,12 @@
 .cam { --ink: #fff; --muted: #c3d0ec; --link: #b4ccff; --surface: rgb(255 255 255 / 0.1); --sunken: rgb(255 255 255 / 0.12); --tint: rgb(255 255 255 / 0.16); --line: rgb(255 255 255 / 0.16); --edge: rgb(255 255 255 / 0.55); color: #fff; }
 .cam :is(.bg-surface, .bg-tint) { backdrop-filter: blur(14px) saturate(1.3); }
 .parlak { background: linear-gradient(178deg, #fff 35%, #a9c3ff 100%); background-clip: text; -webkit-text-fill-color: transparent; padding: 0 0.06em 0.14em 0; margin-bottom: -0.14em; }
-.parlak .marker { -webkit-text-fill-color: #0f172a; }
+.parlak .marker { -webkit-text-fill-color: #0f172a; animation: koyul 250ms 500ms backwards; }
+/* Sarı şerit gelmeden yazı açık renkte durur, koyu zeminde kaybolmaz. */
+@keyframes koyul { from { -webkit-text-fill-color: #fff; } }
 @keyframes suzul { 50% { translate: 0 -9px; } }
 .suzul { animation: suzul 7s ease-in-out infinite; }
+[data-hareket='dur'] .suzul { animation-play-state: paused; }
 .night > * { position: relative; }
 .night > canvas { position: absolute; z-index: -1; }
 input[type='range'].tempo { appearance: none; height: 2rem; background: transparent; }
